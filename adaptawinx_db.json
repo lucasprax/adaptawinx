@@ -1,0 +1,193 @@
+{
+  "users": [
+    {
+      "id": "user-1",
+      "name": "Estudante AdaptaWinx",
+      "email": "aluno@escola.edu.br",
+      "password": "123",
+      "role": "Aluno",
+      "serie": "1º Ano",
+      "turma": "1 A",
+      "matricula": "2026101",
+      "createdAt": "2026-07-29T14:00:54.121Z"
+    },
+    {
+      "id": "user-1785333843530",
+      "name": "Lucas",
+      "email": "lucaspraxlt@gmail.com",
+      "password": "1308Tive@",
+      "role": "Aluno",
+      "serie": "1º Ano",
+      "turma": "1 A",
+      "matricula": "",
+      "createdAt": "2026-07-29T14:04:03.530Z"
+    }
+  ],
+  "preferences": [
+    {
+      "userEmail": "aluno@escola.edu.br",
+      "needs": [
+        "TEA",
+        "TDAH"
+      ],
+      "style": "Visual",
+      "observations": "Dificuldade com textos muito extensos sem divisão visual.",
+      "updatedAt": "2026-07-29T14:00:54.121Z"
+    },
+    {
+      "userEmail": "lucaspraxlt@gmail.com",
+      "needs": [
+        "TEA"
+      ],
+      "style": "Visual",
+      "observations": "",
+      "updatedAt": "2026-07-29T14:04:14.218Z"
+    }
+  ],
+  "materials": [
+    {
+      "id": "mat-1",
+      "title": "Física – Leis de Newton e Dinâmica",
+      "subject": "Exatas e Natureza",
+      "turma": "1 A",
+      "serie": "1º Ano",
+      "originalText": "A Segunda Lei de Newton estabelece que a aceleração adquirida por um corpo é diretamente proporcional à força resultante sobre ele aplicada e inversamente proporcional à sua massa...",
+      "adaptedText": "2ª Lei (Força e Aceleração): Para mover um objeto mais pesado, você precisa aplicar mais força! Fórmula simples: F = m · a.",
+      "audioSpeech": "Segunda Lei de Newton: Para mover um objeto mais pesado, você precisa aplicar mais força!",
+      "tags": [
+        "TEA",
+        "TDAH",
+        "1º Ano",
+        "Turma 1 A"
+      ],
+      "createdAt": "2026-07-29T14:00:54.121Z"
+    },
+    {
+      "id": "mat-2",
+      "title": "História – Era Vargas e Transformações Sociais",
+      "subject": "Ciências Humanas",
+      "turma": "1 A",
+      "serie": "1º Ano",
+      "originalText": "O governo de Getúlio Vargas no Brasil entre 1930 e 1945 promoveu a industrialização e a criação da CLT...",
+      "adaptedText": "Era Vargas (1930 - 1945): Getúlio Vargas criou a CLT (Consolidação das Leis do Trabalho) e impulsionou a industrialização do Brasil.",
+      "audioSpeech": "Getúlio Vargas criou a CLT e impulsionou a industrialização do Brasil.",
+      "tags": [
+        "Dislexia",
+        "Resumo em Tópicos",
+        "Turma 1 A"
+      ],
+      "createdAt": "2026-07-29T14:00:54.121Z"
+    }
+  ],
+  "quizzes": [
+    {
+      "key": "fisica",
+      "topic": "Física – Leis de Newton",
+      "questions": [
+        {
+          "question": "1. O que diz a Primeira Lei de Newton (Lei da Inércia)?",
+          "options": [
+            "Um corpo em repouso tende a permanecer em repouso se nenhuma força agir sobre ele.",
+            "Todos os objetos caem na mesma velocidade sempre.",
+            "A força é igual à massa multiplicada pela velocidade final."
+          ],
+          "correct": 0,
+          "explanation": "Exato! Na inércia, um objeto parado não se move sozinho sem uma força externa."
+        },
+        {
+          "question": "2. Se você aplicar a mesma força em um carrinho leve e em um carro pesado, qual acelera mais rápido?",
+          "options": [
+            "O carro pesado.",
+            "O carrinho leve.",
+            "Ambos aceleram exatamente da mesma forma."
+          ],
+          "correct": 1,
+          "explanation": "Correto! Quanto menor a massa de um objeto, maior a aceleração para a mesma força (F = m · a)."
+        },
+        {
+          "question": "3. Qual é o conceito principal da Terceira Lei de Newton?",
+          "options": [
+            "Ação e Reação: Toda ação gera uma reação de igual intensidade e sentido oposto.",
+            "Gravidade zero em todo o planeta.",
+            "Energia não pode ser transformada."
+          ],
+          "correct": 0,
+          "explanation": "Perfeito! Para toda força de ação existe uma força de reação oposta."
+        }
+      ]
+    },
+    {
+      "key": "historia",
+      "topic": "História – Era Vargas",
+      "questions": [
+        {
+          "question": "1. O que foi criado durante o governo de Getúlio Vargas para garantir direitos aos trabalhadores?",
+          "options": [
+            "A CLT (Consolidação das Leis do Trabalho).",
+            "A Declaração de Independência.",
+            "O Tratado de Tordesilhas."
+          ],
+          "correct": 0,
+          "explanation": "Correto! A CLT unificou as leis trabalhistas do Brasil."
+        },
+        {
+          "question": "2. Em qual período ocorreu o governo de Getúlio Vargas?",
+          "options": [
+            "Entre 1930 e 1945.",
+            "Entre 1800 e 1815.",
+            "Entre 2000 e 2010."
+          ],
+          "correct": 0,
+          "explanation": "Exato! A Era Vargas iniciou com a Revolução de 1930."
+        },
+        {
+          "question": "3. Qual empresa estatal importante foi criada na Era Vargas para impulsionar a indústria?",
+          "options": [
+            "Companhia Siderúrgica Nacional (CSN).",
+            "Banco Central Europeu.",
+            "Agência Espacial."
+          ],
+          "correct": 0,
+          "explanation": "Muito bem! A CSN ajudou na industrialização do país."
+        }
+      ]
+    },
+    {
+      "key": "biologia",
+      "topic": "Biologia – Célula e Vida",
+      "questions": [
+        {
+          "question": "1. Qual estrutura protege a célula e controla o que entra e sai dela?",
+          "options": [
+            "Membrana Plasmática.",
+            "Parede de Cristal.",
+            "Núcleo Atômico."
+          ],
+          "correct": 0,
+          "explanation": "Correto! A membrana plasmática funciona como um portão seletivo."
+        },
+        {
+          "question": "2. Onde fica armazenado o material genético (DNA) na célula eucariótica?",
+          "options": [
+            "No Núcleo.",
+            "No Lixo celular.",
+            "Fora da célula."
+          ],
+          "correct": 0,
+          "explanation": "Exato! O núcleo abriga e protege o DNA celular."
+        },
+        {
+          "question": "3. Qual a função principal das mitocôndrias?",
+          "options": [
+            "Produzir energia para a célula.",
+            "Transportar sangue.",
+            "Fazer a digestão dos ossos."
+          ],
+          "correct": 0,
+          "explanation": "Perfeito! As mitocôndrias são as usinas de energia da célula."
+        }
+      ]
+    }
+  ],
+  "quiz_results": []
+}

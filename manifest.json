@@ -1,0 +1,18 @@
+{
+  "name": "AdaptaWinx • Plataforma Inteligente de Inclusão Escolar",
+  "short_name": "AdaptaWinx",
+  "description": "Adaptação inteligente de conteúdos didáticos com IA, acessibilidade para TEA, TDAH, Dislexia e Quizzes interativos.",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#f4faf6",
+  "theme_color": "#15803d",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

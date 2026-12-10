@@ -1,0 +1,3092 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>AdaptaWinx • Conversor Inclusivo de Materiais Didáticos com IA</title>
+  <meta name="description" content="Converta PDFs, documentos Word (.docx), textos e fotos de caderno em materiais adaptados para estudantes neurodivergentes (TEA, TDAH, Dislexia e Discalculia).">
+  <meta name="theme-color" content="#1e6b3a">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <link rel="icon" type="image/svg+xml" href="icon.svg">
+  <link rel="apple-touch-icon" href="icon.svg">
+  <link rel="manifest" href="manifest.json">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=Nunito:wght@500;600;700;800;900&display=swap" rel="stylesheet">
+  <link href="https://fonts.cdnfonts.com/css/open-dyslexic" rel="stylesheet">
+
+  <!-- Client-side real PDF & Word (.docx) extractors (handles large files without hitting serverless upload limits) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" defer></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.8.0/mammoth.browser.min.js" defer></script>
+  <!-- KaTeX for textbook-grade mathematical typography -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js" defer></script>
+  <!-- html2pdf.js for direct A4 PDF file download -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js" defer></script>
+
+  <style>
+    /* ==========================================================================
+       1. NEURODIVERGENT-FIRST CALM DESIGN SYSTEM (LOW GLARE, HIGH LEGIBILITY)
+       ========================================================================== */
+    :root {
+      /* Warm soft paper tones — reduces visual stress / Irlen glare vs stark white */
+      --bg-page: #f4f6f2;
+      --surface: #fcfcf9;
+      --surface-solid: #fcfcf9;
+      --surface-soft: #edf2ec;
+      --border: #d5e0d6;
+      --border-strong: rgba(30, 107, 58, 0.32);
+      --primary: #1e6b3a;
+      --primary-hover: #17542d;
+      --primary-soft: #e3f2e8;
+      --primary-mint: #a7d7b8;
+      --text-main: #1d2722;
+      --text-muted: #4b5d53;
+      --danger: #b91c1c;
+      --warn-soft: #fef6e4;
+      --warn-border: #f3d59b;
+      --shadow-sm: 0 2px 8px rgba(20, 40, 28, 0.04);
+      --shadow-md: 0 10px 28px -6px rgba(20, 40, 28, 0.08);
+
+      /* Atkinson Hyperlegible is designed specifically for maximum character distinction */
+      --font-family: 'Atkinson Hyperlegible', 'Nunito', system-ui, sans-serif;
+      --font-size-base: 16px;
+      --letter-spacing: 0.01em;
+      --word-spacing: 0.04em;
+      --line-height: 1.75;
+      --radius-lg: 22px;
+      --radius-md: 14px;
+    }
+
+    /* Irlen / Soft Blue Calm Tint */
+    body.calm-blue {
+      --bg-page: #eef4f8;
+      --surface: #f7fafc;
+      --surface-solid: #f7fafc;
+      --surface-soft: #e3edf5;
+      --border: #cbdbe8;
+      --primary: #1d5b86;
+      --primary-hover: #164668;
+      --primary-soft: #dcebf6;
+    }
+
+    /* Calm Dark Mode (Low Glare) */
+    body.dark-mode {
+      --bg-page: #111815;
+      --surface: #18221e;
+      --surface-solid: #18221e;
+      --surface-soft: #212f29;
+      --border: #2e4038;
+      --border-strong: rgba(110, 231, 183, 0.35);
+      --primary: #4ade80;
+      --primary-hover: #22c55e;
+      --primary-soft: rgba(74, 222, 128, 0.14);
+      --text-main: #edf3ef;
+      --text-muted: #a3b5ab;
+      --warn-soft: #2a2417;
+      --warn-border: #5a4822;
+      --shadow-sm: 0 2px 10px rgba(0, 0, 0, 0.32);
+      --shadow-md: 0 12px 30px rgba(0, 0, 0, 0.42);
+    }
+
+    body.dyslexia-font {
+      --font-family: 'Open-Dyslexic', 'OpenDyslexic', 'Atkinson Hyperlegible', sans-serif;
+      --letter-spacing: 0.06em;
+      --word-spacing: 0.14em;
+      --line-height: 2.0;
+    }
+
+    body.high-contrast {
+      --bg-page: #000000;
+      --surface: #000000;
+      --surface-solid: #000000;
+      --surface-soft: #141414;
+      --border: #ffffff;
+      --border-strong: #ffff00;
+      --primary: #ffff00;
+      --primary-hover: #facc15;
+      --primary-soft: #1c1c00;
+      --text-main: #ffffff;
+      --text-muted: #f3f4f6;
+    }
+    body.high-contrast .btn-primary,
+    body.high-contrast .acc-btn.active { color: #000000 !important; }
+
+    body.reduced-motion *, body.reduced-motion *::before, body.reduced-motion *::after {
+      animation: none !important;
+      transition: none !important;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { font-size: var(--font-size-base); scroll-behavior: smooth; }
+    body {
+      font-family: var(--font-family);
+      line-height: var(--line-height);
+      letter-spacing: var(--letter-spacing);
+      word-spacing: var(--word-spacing);
+      color: var(--text-main);
+      background: var(--bg-page);
+      min-height: 100vh;
+      overflow-x: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Guided Reading Ruler (Dislexia / TDAH) */
+    #reading-ruler {
+      display: none;
+      position: fixed;
+      left: 0;
+      right: 0;
+      height: 58px;
+      pointer-events: none;
+      z-index: 9990;
+      background: rgba(250, 204, 21, 0.14);
+      border-top: 2px solid var(--primary);
+      border-bottom: 2px solid var(--primary);
+      box-shadow: 0 0 0 9999px rgba(15, 23, 42, 0.12);
+      transform: translateY(-50%);
+    }
+    body.ruler-active #reading-ruler { display: block; }
+
+    /* Focus Mode (TDAH): hides sidebar & narrows to optimal reading lane */
+    body.focus-mode .sidebar { display: none !important; }
+    body.focus-mode .dashboard-layout { grid-template-columns: 1fr !important; max-width: 860px; margin: 0 auto; }
+
+    /* Accessibility Bar */
+    .accessibility-bar {
+      position: sticky;
+      top: 0;
+      z-index: 120;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 0.5rem 1.25rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.6rem;
+      flex-wrap: wrap;
+    }
+    .acc-brand {
+      font-weight: 800;
+      font-size: 0.82rem;
+      color: var(--primary);
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+    }
+    .acc-tools { display: flex; gap: 0.35rem; align-items: center; flex-wrap: wrap; }
+    .acc-btn {
+      background: var(--surface-soft);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 0.35rem 0.68rem;
+      font-size: 0.78rem;
+      font-family: inherit;
+      font-weight: 700;
+      color: var(--text-main);
+      cursor: pointer;
+    }
+    .acc-btn:hover, .acc-btn.active {
+      background: var(--primary);
+      color: #ffffff;
+      border-color: var(--primary);
+    }
+
+    /* Calm Cards & Buttons */
+    .glass-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-sm);
+      padding: 1.5rem;
+    }
+    .glass-card.interactive { cursor: pointer; transition: border-color 0.18s ease, box-shadow 0.18s ease; }
+    .glass-card.interactive:hover { border-color: var(--primary); box-shadow: var(--shadow-md); }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem;
+      padding: 0.78rem 1.35rem;
+      border-radius: 14px;
+      border: 1.5px solid transparent;
+      font-family: inherit;
+      font-weight: 800;
+      font-size: 0.92rem;
+      cursor: pointer;
+      text-decoration: none;
+      transition: background 0.16s ease, border-color 0.16s ease, opacity 0.16s ease;
+    }
+    .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+    .btn-primary {
+      background: var(--primary);
+      color: #ffffff;
+    }
+    .btn-primary:hover:not(:disabled) { background: var(--primary-hover); }
+    .btn-secondary {
+      background: var(--surface-solid);
+      color: var(--text-main);
+      border-color: var(--border);
+    }
+    .btn-secondary:hover:not(:disabled) {
+      border-color: var(--primary);
+      color: var(--primary);
+      background: var(--primary-soft);
+    }
+    .btn-danger {
+      background: rgba(185, 28, 28, 0.08);
+      color: var(--danger);
+      border-color: rgba(185, 28, 28, 0.25);
+    }
+    .btn-danger:hover { background: var(--danger); color: #ffffff; }
+    .btn-sm { padding: 0.45rem 0.85rem; font-size: 0.82rem; border-radius: 10px; }
+
+    /* Inputs & Badges */
+    .input-group { margin-bottom: 1.1rem; display: flex; flex-direction: column; gap: 0.4rem; }
+    .input-group label { font-weight: 800; font-size: 0.84rem; color: var(--text-main); }
+    .form-control {
+      width: 100%;
+      padding: 0.85rem 1rem;
+      border-radius: 13px;
+      border: 1.5px solid var(--border);
+      background: var(--surface-solid);
+      font-family: inherit;
+      font-size: 0.95rem;
+      color: var(--text-main);
+      outline: none;
+    }
+    .form-control:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(30, 107, 58, 0.15);
+    }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.25rem;
+      padding: 0.28rem 0.75rem;
+      border-radius: 999px;
+      font-size: 0.76rem;
+      font-weight: 800;
+      background: var(--primary-soft);
+      color: var(--primary);
+      border: 1px solid var(--border-strong);
+    }
+
+    /* Brand Logo (Calm — no dizzying animations) */
+    .logo-winx {
+      font-size: 1.55rem;
+      font-weight: 900;
+      letter-spacing: -0.02em;
+      color: var(--text-main);
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      text-decoration: none;
+      cursor: pointer;
+    }
+    .logo-winx .star-i { color: var(--primary); }
+
+    /* Pages & Layout */
+    .page-section {
+      display: none;
+      min-height: calc(100vh - 54px);
+      padding: 1.5rem 1.25rem 4.5rem;
+      max-width: 1280px;
+      margin: 0 auto;
+    }
+    .page-section.active { display: block; }
+
+    .main-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 0.5rem 0 2rem;
+      gap: 1rem;
+      flex-wrap: wrap;
+    }
+    .main-nav { display: flex; gap: 1.25rem; align-items: center; flex-wrap: wrap; }
+    .main-nav a { text-decoration: none; color: var(--text-muted); font-weight: 700; font-size: 0.92rem; }
+    .main-nav a:hover { color: var(--primary); }
+
+    .hero-grid { display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 2.25rem; align-items: center; margin-bottom: 3rem; }
+    .hero-text h1 { font-size: clamp(1.9rem, 3.8vw, 2.85rem); line-height: 1.2; font-weight: 900; margin: 0.75rem 0 1rem; }
+    .hero-text p { font-size: 1.05rem; color: var(--text-muted); margin-bottom: 1.6rem; max-width: 56ch; }
+
+    .cards-grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 1.2rem; margin-bottom: 1.5rem; }
+    .cards-grid-4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 1rem; margin-bottom: 1.5rem; }
+    .auth-container { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; max-width: 980px; margin: 1rem auto; }
+
+    .dashboard-layout { display: grid; grid-template-columns: 260px 1fr; gap: 1.5rem; align-items: start; }
+    .sidebar { position: sticky; top: 68px; display: flex; flex-direction: column; gap: 0.35rem; padding: 1.1rem; }
+    .sidebar-btn {
+      display: flex;
+      align-items: center;
+      gap: 0.7rem;
+      padding: 0.82rem 1rem;
+      border-radius: 13px;
+      font-family: inherit;
+      font-weight: 700;
+      font-size: 0.9rem;
+      color: var(--text-muted);
+      background: transparent;
+      border: 1px solid transparent;
+      width: 100%;
+      text-align: left;
+      cursor: pointer;
+    }
+    .sidebar-btn:hover { background: var(--surface-soft); color: var(--text-main); }
+    .sidebar-btn.active {
+      background: var(--primary-soft);
+      color: var(--primary);
+      border-color: var(--border-strong);
+      font-weight: 800;
+    }
+
+    .dash-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 1rem;
+      flex-wrap: wrap;
+      margin-bottom: 1.25rem;
+      padding: 1rem 1.35rem;
+    }
+
+    /* Priority Document Dropzone (PDF, Word, TXT, Foto) */
+    .doc-dropzone {
+      border: 2.5px dashed var(--primary);
+      border-radius: 20px;
+      padding: 2rem 1.5rem;
+      text-align: center;
+      background: var(--primary-soft);
+      cursor: pointer;
+      margin-bottom: 1.25rem;
+      transition: background 0.16s ease, border-color 0.16s ease;
+    }
+    .doc-dropzone.drag-over {
+      background: var(--surface-soft);
+      border-style: solid;
+    }
+    .format-pills {
+      display: flex;
+      justify-content: center;
+      gap: 0.45rem;
+      flex-wrap: wrap;
+      margin-top: 0.8rem;
+    }
+    .format-pill {
+      background: var(--surface-solid);
+      border: 1px solid var(--border);
+      padding: 0.25rem 0.65rem;
+      border-radius: 8px;
+      font-size: 0.76rem;
+      font-weight: 800;
+      color: var(--text-main);
+    }
+
+    /* Stepper Header */
+    .step-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: var(--primary);
+      color: #ffffff;
+      font-size: 0.78rem;
+      font-weight: 900;
+      margin-right: 0.45rem;
+    }
+
+    /* Inclusive Micro-Block Reader (65ch optimal measure) */
+    .reading-lane { max-width: 68ch; margin: 0 auto; }
+    .micro-block {
+      background: var(--surface-solid);
+      border: 1.5px solid var(--border);
+      border-left: 5px solid var(--primary);
+      border-radius: 18px;
+      padding: 1.25rem 1.35rem;
+      margin-bottom: 1rem;
+    }
+    .micro-block.completed {
+      background: var(--primary-soft);
+      border-color: var(--primary);
+    }
+    .micro-block-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.75rem;
+      flex-wrap: wrap;
+      margin-bottom: 0.65rem;
+    }
+    .micro-block-tip {
+      margin-top: 0.85rem;
+      padding: 0.65rem 0.9rem;
+      border-radius: 12px;
+      background: var(--warn-soft);
+      border: 1px solid var(--warn-border);
+      font-size: 0.86rem;
+      font-weight: 700;
+    }
+
+    /* Reader Tabs */
+    .reader-tabs { display: flex; gap: 0.4rem; flex-wrap: wrap; margin-bottom: 1.25rem; background: var(--surface-soft); padding: 0.35rem; border-radius: 14px; }
+    .reader-tab-btn {
+      flex: 1;
+      min-width: 120px;
+      padding: 0.65rem 0.9rem;
+      border: none;
+      border-radius: 11px;
+      background: transparent;
+      color: var(--text-muted);
+      font-family: inherit;
+      font-weight: 800;
+      font-size: 0.84rem;
+      cursor: pointer;
+    }
+    .reader-tab-btn.active { background: var(--surface-solid); color: var(--primary); box-shadow: var(--shadow-sm); }
+
+    /* Mind Map */
+    .mindmap-wrap { display: flex; flex-direction: column; align-items: center; gap: 1.25rem; padding: 0.75rem 0; }
+    .mindmap-root {
+      background: var(--primary);
+      color: #ffffff;
+      font-weight: 900;
+      padding: 0.85rem 1.6rem;
+      border-radius: 999px;
+      font-size: 1rem;
+    }
+    .mindmap-branches { display: grid; grid-template-columns: repeat(auto-fit, minmax(215px, 1fr)); gap: 1rem; width: 100%; }
+    .mindmap-branch { background: var(--surface-solid); border: 1.5px solid var(--border-strong); border-radius: 16px; padding: 1rem; }
+    .mindmap-branch h5 { color: var(--primary); font-weight: 900; font-size: 0.92rem; margin-bottom: 0.6rem; }
+    .mindmap-branch ul { list-style: none; display: flex; flex-direction: column; gap: 0.45rem; }
+    .mindmap-branch li { background: var(--primary-soft); padding: 0.5rem 0.75rem; border-radius: 10px; font-size: 0.86rem; font-weight: 700; }
+
+    /* Interactive Flashcards */
+    .flashcards-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 1rem; }
+    .flashcard { perspective: 1000px; min-height: 175px; cursor: pointer; }
+    .flashcard-inner { position: relative; width: 100%; min-height: 175px; transition: transform 0.45s ease; transform-style: preserve-3d; }
+    .flashcard.flipped .flashcard-inner { transform: rotateY(180deg); }
+    .flashcard-face {
+      position: absolute; inset: 0; backface-visibility: hidden; border-radius: 16px; padding: 1.15rem;
+      display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center;
+      border: 1.5px solid var(--border-strong);
+    }
+    .flashcard-front { background: var(--surface-solid); }
+    .flashcard-back { background: var(--primary-soft); transform: rotateY(180deg); }
+
+    /* Chat & Quiz */
+    .chat-box { display: flex; flex-direction: column; height: 530px; }
+    .chat-messages { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 0.85rem; padding: 1rem 0.25rem; }
+    .message-bubble { max-width: 82%; padding: 0.9rem 1.15rem; border-radius: 16px; font-size: 0.94rem; white-space: pre-line; }
+    .msg-bot { background: var(--primary-soft); color: var(--text-main); align-self: flex-start; border-bottom-left-radius: 4px; border: 1px solid var(--border-strong); }
+    .msg-user { background: var(--primary); color: #ffffff; align-self: flex-end; border-bottom-right-radius: 4px; }
+    .chat-input-area { display: flex; gap: 0.6rem; padding-top: 0.9rem; border-top: 1px solid var(--border); }
+
+    .quiz-progress-bar { height: 10px; width: 100%; background: var(--surface-soft); border-radius: 99px; overflow: hidden; margin: 0.9rem 0 1.25rem; }
+    .quiz-progress-fill { height: 100%; width: 0%; background: var(--primary); transition: width 0.3s ease; }
+    .quiz-option-btn {
+      width: 100%; text-align: left; padding: 0.95rem 1.15rem; border-radius: 14px;
+      border: 1.5px solid var(--border); background: var(--surface-solid); color: var(--text-main);
+      margin-bottom: 0.65rem; font-family: inherit; font-size: 0.95rem; font-weight: 700; cursor: pointer;
+    }
+    .quiz-option-btn:hover:not(:disabled) { border-color: var(--primary); background: var(--primary-soft); }
+    .quiz-option-btn.selected-correct { background: #dcfce7; border-color: #15803d; color: #14532d; }
+    .quiz-option-btn.selected-wrong { background: #fee2e2; border-color: #dc2626; color: #7f1d1d; }
+
+    /* Gentle Toast */
+    #toast-container {
+      position: fixed; top: 64px; right: 16px; z-index: 9999;
+      display: flex; flex-direction: column; gap: 0.5rem; max-width: 340px;
+    }
+    .toast-item {
+      background: var(--surface-solid); color: var(--text-main);
+      border: 1px solid var(--border); border-left: 4px solid var(--primary);
+      border-radius: 12px; padding: 0.8rem 1rem; font-size: 0.86rem; font-weight: 700;
+      box-shadow: var(--shadow-md);
+    }
+    .toast-item.error { border-left-color: var(--danger); }
+
+    /* Illustrated Editorial Textbook A4 Styles + Guide Characters + Adapted Equations */
+    .workbook-cover {
+      position: relative;
+      overflow: hidden;
+      background: linear-gradient(135deg, #165b33 0%, #1e6b3a 58%, #257a45 100%);
+      color: #ffffff;
+      border-radius: 24px;
+      padding: 1.85rem;
+      margin-bottom: 1.5rem;
+      box-shadow: 0 16px 36px -10px rgba(22, 91, 51, 0.35);
+    }
+    .workbook-cover::after {
+      content: '';
+      position: absolute;
+      right: -50px;
+      top: -50px;
+      width: 210px;
+      height: 210px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.08);
+      pointer-events: none;
+    }
+    .wb-cover-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      margin-bottom: 0.9rem;
+    }
+    .wb-cover-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      padding: 0.3rem 0.8rem;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.18);
+      color: #ffffff;
+      font-size: 0.76rem;
+      font-weight: 800;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+    }
+    .wb-goals-box {
+      margin-top: 1.1rem;
+      background: rgba(255, 255, 255, 0.13);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      border-radius: 16px;
+      padding: 1rem 1.15rem;
+    }
+    .wb-chapter-map {
+      display: flex;
+      gap: 0.45rem;
+      flex-wrap: wrap;
+      margin-bottom: 1.4rem;
+      padding: 0.75rem;
+      background: var(--surface-soft);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+    }
+    .wb-map-chip {
+      padding: 0.4rem 0.8rem;
+      border-radius: 10px;
+      background: var(--surface-solid);
+      border: 1px solid var(--border);
+      font-size: 0.8rem;
+      font-weight: 800;
+      color: var(--text-main);
+      text-decoration: none;
+      cursor: pointer;
+    }
+    .wb-map-chip:hover { border-color: var(--primary); color: var(--primary); }
+
+    /* Character Guide Dialogue Bubble */
+    .wb-guide-bubble {
+      display: flex;
+      align-items: flex-start;
+      gap: 0.9rem;
+      padding: 1rem 1.15rem;
+      border-radius: 18px;
+      margin: 1rem 0;
+      border: 1.5px solid var(--border);
+      background: var(--surface-solid);
+      break-inside: avoid;
+    }
+    .wb-guide-bubble.winx { background: #eef7f1; border-color: #a7d7b8; }
+    .wb-guide-bubble.luma { background: #fef9ec; border-color: #f3d59b; }
+    .wb-guide-bubble.teo  { background: #eff6ff; border-color: #bfdbfe; }
+    body.dark-mode .wb-guide-bubble.winx { background: #162b1f; border-color: #2f6b47; }
+    body.dark-mode .wb-guide-bubble.luma { background: #2b2416; border-color: #6b5322; }
+    body.dark-mode .wb-guide-bubble.teo  { background: #162235; border-color: #2c4c7c; }
+    .wb-guide-avatar {
+      width: 54px;
+      height: 54px;
+      border-radius: 16px;
+      background: var(--surface-solid);
+      border: 1.5px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      shrink: 0;
+      flex-shrink: 0;
+      padding: 4px;
+    }
+    .wb-guide-avatar svg { width: 100%; height: 100%; }
+    .wb-guide-name {
+      font-size: 0.75rem;
+      font-weight: 900;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--primary);
+      margin-bottom: 0.2rem;
+    }
+    .wb-guide-bubble.luma .wb-guide-name { color: #b45309; }
+    .wb-guide-bubble.teo .wb-guide-name  { color: #1d4ed8; }
+    body.dark-mode .wb-guide-bubble.luma .wb-guide-name { color: #fbbf24; }
+    body.dark-mode .wb-guide-bubble.teo .wb-guide-name  { color: #60a5fa; }
+
+    /* Editorial Chapter Card */
+    .wb-chapter-card {
+      background: var(--surface-solid);
+      border: 1.5px solid var(--border);
+      border-radius: 22px;
+      padding: 1.5rem;
+      margin-bottom: 1.5rem;
+      box-shadow: var(--shadow-sm);
+      break-inside: avoid;
+    }
+    .wb-chapter-card.completed {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 2px rgba(30, 107, 58, 0.14);
+    }
+    .wb-chapter-num {
+      width: 44px;
+      height: 44px;
+      border-radius: 14px;
+      background: var(--primary-soft);
+      color: var(--primary);
+      font-size: 1.15rem;
+      font-weight: 900;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      border: 1.5px solid var(--border-strong);
+    }
+
+    /* Color-Coded Neurodivergent Adapted Equation Card */
+    .wb-equation-card {
+      margin: 1.15rem 0;
+      padding: 1.2rem;
+      border-radius: 18px;
+      background: var(--surface-soft);
+      border: 2px solid #93c5fd;
+      break-inside: avoid;
+    }
+    .wb-eq-blocks {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 0.55rem;
+      margin: 1rem 0;
+      padding: 1rem;
+      background: var(--surface-solid);
+      border-radius: 14px;
+      border: 1px solid var(--border);
+    }
+    .wb-eq-tile {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 0.55rem 0.9rem;
+      border-radius: 12px;
+      border: 2px solid transparent;
+      min-width: 64px;
+    }
+    .wb-eq-tile.green  { background: #dcfce7; border-color: #16a34a; color: #14532d; }
+    .wb-eq-tile.blue   { background: #dbeafe; border-color: #2563eb; color: #1e3a8a; }
+    .wb-eq-tile.amber  { background: #fef3c7; border-color: #d97706; color: #78350f; }
+    .wb-eq-tile.purple { background: #f3e8ff; border-color: #9333ea; color: #581c87; }
+    .wb-eq-tile.neutral { background: transparent; border-color: transparent; color: var(--text-main); min-width: 28px; padding: 0.3rem; }
+    .wb-eq-symbol { font-size: 1.35rem; font-weight: 900; line-height: 1.1; }
+    .wb-eq-label { font-size: 0.72rem; font-weight: 800; margin-top: 0.2rem; text-align: center; }
+    .wb-eq-steps {
+      margin-top: 0.85rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.45rem;
+    }
+    .wb-eq-step-item {
+      background: var(--surface-solid);
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      padding: 0.6rem 0.85rem;
+      font-size: 0.88rem;
+      font-weight: 700;
+    }
+
+    .workbook-figure {
+      background: var(--surface-soft);
+      border: 1.5px solid var(--border);
+      border-radius: 18px;
+      padding: 1rem;
+      margin: 1rem 0 1.25rem;
+      text-align: center;
+      break-inside: avoid;
+      position: relative;
+    }
+    .workbook-figure img.ai-figure-img {
+      width: 100%;
+      max-height: 360px;
+      object-fit: cover;
+      border-radius: 14px;
+      display: block;
+      margin: 0 auto;
+      box-shadow: 0 8px 22px -6px rgba(15, 23, 42, 0.16);
+      background: #ffffff;
+    }
+    .workbook-figure svg {
+      width: 100%;
+      max-height: 265px;
+      height: auto;
+      display: block;
+      margin: 0 auto;
+      border-radius: 12px;
+    }
+    .ai-img-skeleton {
+      width: 100%;
+      height: 240px;
+      border-radius: 14px;
+      background: linear-gradient(110deg, #e7f0ea 8%, #f4f9f5 18%, #e7f0ea 33%);
+      background-size: 200% 100%;
+      animation: wbShimmer 1.6s linear infinite;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 0.45rem;
+      color: var(--primary);
+      font-weight: 800;
+      font-size: 0.9rem;
+      border: 1.5px dashed var(--border-strong);
+    }
+    @keyframes wbShimmer { to { background-position-x: -200%; } }
+
+    /* Real A4 Printed Textbook Desk & Sheets */
+    .a4-desk {
+      background: #e5ebe6;
+      padding: 1.5rem 1rem;
+      border-radius: 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 1.75rem;
+      align-items: center;
+    }
+    body.dark-mode .a4-desk { background: #111814; }
+    .a4-sheet {
+      width: 100%;
+      max-width: 820px;
+      background: #fffefb;
+      color: #1d2722;
+      border-radius: 6px;
+      border: 1px solid #d4ddd6;
+      box-shadow: 0 18px 40px -16px rgba(15, 35, 22, 0.22), 0 2px 6px rgba(15, 35, 22, 0.06);
+      padding: 2.2rem 2.4rem 1.8rem;
+      position: relative;
+      break-after: page;
+    }
+    body.dark-mode .a4-sheet {
+      background: #1a231e;
+      color: #edf2ee;
+      border-color: #2f3f35;
+    }
+    .a4-running-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.72rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.07em;
+      color: #64746b;
+      padding-bottom: 0.7rem;
+      margin-bottom: 1.25rem;
+      border-bottom: 1.5px solid #e2ebe4;
+    }
+    .a4-running-footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.74rem;
+      font-weight: 700;
+      color: #64746b;
+      padding-top: 0.9rem;
+      margin-top: 1.6rem;
+      border-top: 1px solid #e2ebe4;
+    }
+    .a4-cover-hero {
+      width: 100%;
+      border-radius: 16px;
+      overflow: hidden;
+      margin-bottom: 1.35rem;
+      border: 1.5px solid #d5e5da;
+      position: relative;
+      background: #edf5ef;
+    }
+    .a4-cover-hero img {
+      width: 100%;
+      height: 290px;
+      object-fit: cover;
+      display: block;
+    }
+    .a4-editorial-review {
+      background: #f0fdf4;
+      border: 1.5px solid #86efac;
+      border-radius: 14px;
+      padding: 1rem 1.15rem;
+      margin-top: 1.15rem;
+      font-size: 0.86rem;
+    }
+    .a4-fallback-alert {
+      background: #fef2f2;
+      border: 1.5px solid #fca5a5;
+      color: #991b1b;
+      border-radius: 14px;
+      padding: 1rem 1.15rem;
+      margin-bottom: 1.15rem;
+      font-size: 0.86rem;
+    }
+    .wb-katex-display {
+      text-align: center;
+      padding: 0.75rem 1rem;
+      margin: 0.65rem 0 0.4rem;
+      background: #ffffff;
+      border-radius: 12px;
+      border: 1px solid #dbeafe;
+      font-size: 1.25rem;
+      overflow-x: auto;
+    }
+    .workbook-caption {
+      font-size: 0.84rem;
+      font-weight: 700;
+      color: var(--text-muted);
+      margin-top: 0.65rem;
+    }
+    .workbook-anchor {
+      margin-top: 0.9rem;
+      padding: 0.75rem 1rem;
+      border-radius: 14px;
+      background: var(--primary-soft);
+      border: 1.5px solid var(--border-strong);
+      font-size: 0.9rem;
+      font-weight: 800;
+      color: var(--primary);
+    }
+    .workbook-exercise {
+      background: var(--surface-solid);
+      border: 1.5px solid var(--border);
+      border-radius: 18px;
+      padding: 1.25rem;
+      margin-bottom: 1rem;
+      break-inside: avoid;
+    }
+
+    /* Print mode for clean illustrated A4 PDF export */
+    @page { size: A4; margin: 10mm; }
+    @media print {
+      .accessibility-bar, .sidebar, .dash-header, .reader-tabs, .no-print { display: none !important; }
+      body { background: #ffffff !important; color: #111827 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+      .page-section { padding: 0 !important; max-width: 100% !important; }
+      .dashboard-layout { display: block !important; }
+      .reading-lane { max-width: 100% !important; }
+      .a4-desk { background: transparent !important; padding: 0 !important; gap: 0 !important; }
+      .a4-sheet { box-shadow: none !important; border: none !important; padding: 0.5rem 0 !important; max-width: 100% !important; break-after: page; }
+      .glass-card, .wb-chapter-card, .workbook-cover, .workbook-exercise, .wb-equation-card {
+        box-shadow: none !important;
+        break-inside: avoid;
+      }
+      .print-only { display: block !important; }
+    }
+    .print-only { display: none; }
+
+    @media (max-width: 960px) {
+      .hero-grid, .auth-container, .dashboard-layout { grid-template-columns: 1fr; }
+      .sidebar { position: static; flex-direction: row; overflow-x: auto; padding: 0.6rem; }
+      .sidebar-btn { width: auto; white-space: nowrap; }
+      .a4-sheet { padding: 1.25rem 1rem; }
+    }
+  </style>
+</head>
+<body>
+  <div id="reading-ruler" aria-hidden="true"></div>
+  <div id="toast-container" aria-live="polite"></div>
+
+  <!-- Global Neurodivergent Comfort & Accessibility Bar -->
+  <header class="accessibility-bar" role="banner">
+    <div class="acc-brand">
+      <span>♿</span>
+      <span>Conforto Visual & Leitura</span>
+    </div>
+    <div class="acc-tools">
+      <button id="acc-bionic" class="acc-btn" onclick="toggleBionicReading(this)" title="Destaca o início das palavras para ancorar o olhar (TDAH/Dislexia)">Leitura Biônica</button>
+      <button id="acc-dyslexia" class="acc-btn" onclick="togglePref('dyslexia-font', this)">Fonte Dislexia</button>
+      <button id="acc-ruler" class="acc-btn" onclick="togglePref('ruler-active', this)">Régua Guiada</button>
+      <button id="acc-focus" class="acc-btn" onclick="togglePref('focus-mode', this)">Modo Foco</button>
+      <button class="acc-btn" onclick="changeFontSize(1)" title="Aumentar fonte">A+</button>
+      <button class="acc-btn" onclick="changeFontSize(-1)" title="Diminuir fonte">A-</button>
+      <button id="acc-blue" class="acc-btn" onclick="toggleCalmBlue(this)" title="Filtro suave azulado para reduzir fadiga visual (Irlen)">Azul Calmo</button>
+      <button id="acc-dark" class="acc-btn" onclick="togglePref('dark-mode', this)">Escuro</button>
+      <button id="acc-contrast" class="acc-btn" onclick="togglePref('high-contrast', this)">Alto Contraste</button>
+    </div>
+  </header>
+
+  <!-- 1. LANDING PAGE -->
+  <section id="page-landing" class="page-section active">
+    <nav class="main-header" aria-label="Navegação Principal">
+      <a class="logo-winx" onclick="navigateTo('page-landing')">
+        AdaptaW<span class="star-i">★</span>nx
+      </a>
+      <div class="main-nav">
+        <a href="#sobre">Conversor PDF/Word</a>
+        <a href="#recursos">Neurodivergência</a>
+        <button class="btn btn-primary btn-sm" onclick="navigateTo('page-auth')">Acessar Plataforma</button>
+      </div>
+    </nav>
+
+    <div class="hero-grid" id="sobre">
+      <div class="hero-text">
+        <span class="badge">✨ Conversor IA para Neurodivergentes</span>
+        <h1>Transforme PDFs, Word e apostilas em estudo calmo e acessível.</h1>
+        <p>Envie qualquer PDF, documento Word (.docx), texto ou foto do caderno. Nossa IA reorganiza o conteúdo em micro-blocos claros, glossário simples, mapa mental, flashcards, áudio narrado e quiz para TEA, TDAH, Dislexia e Discalculia.</p>
+        <div style="display: flex; gap: 0.75rem; flex-wrap: wrap;">
+          <button class="btn btn-primary" onclick="quickDemoLogin('aluno@escola.edu.br', '123')">✨ Converter Material Agora (Demo)</button>
+          <button class="btn btn-secondary" onclick="navigateTo('page-auth')">Entrar / Criar Conta</button>
+          <button class="btn btn-secondary" onclick="speakText('Bem-vindo ao AdaptaWinx. Envie qualquer arquivo PDF ou Word para adaptar automaticamente para estudantes com autismo, TDAH, dislexia ou discalculia.')">🔊 Ouvir</button>
+        </div>
+      </div>
+
+      <div class="glass-card">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.9rem;">
+          <span class="badge">Exemplo Real de Adaptação</span>
+          <span style="font-size: 0.78rem; color: var(--text-muted); font-weight: 700;">PDF / Word → Micro-Blocos</span>
+        </div>
+        <div class="micro-block" style="margin-bottom: 0.75rem;">
+          <div style="font-weight: 900; color: var(--primary); font-size: 0.92rem; margin-bottom: 0.35rem;">1. O que é (Ideia Principal)</div>
+          <p style="font-size: 0.9rem;">Um objeto parado continua parado até que alguém empurre. Quanto mais pesado ele for, mais força você precisa fazer.</p>
+          <div class="micro-block-tip">💡 Exemplo concreto: empurrar um carrinho de mercado vazio é mais fácil do que um cheio.</div>
+        </div>
+        <div style="display: flex; gap: 0.45rem; flex-wrap: wrap;">
+          <span class="badge">📄 PDF & Word (.docx)</span>
+          <span class="badge">👁️ Leitura Biônica</span>
+          <span class="badge">📏 Régua Guiada</span>
+          <span class="badge">🔊 Áudio por Bloco</span>
+        </div>
+      </div>
+    </div>
+
+    <div id="recursos" class="cards-grid-3">
+      <div class="glass-card">
+        <h3 style="color: var(--primary); margin-bottom: 0.45rem;">🧩 Feito para TEA</h3>
+        <p style="font-size: 0.9rem; color: var(--text-muted);">Linguagem 100% literal, sem metáforas confusas, estrutura previsível em passos numerados e glossário para termos técnicos.</p>
+      </div>
+      <div class="glass-card">
+        <h3 style="color: var(--primary); margin-bottom: 0.45rem;">⚡ Feito para TDAH</h3>
+        <p style="font-size: 0.9rem; color: var(--text-muted);">Zero blocos gigantes de texto: micro-blocos curtos com checklist interativo, Modo Foco, timer suave de 10 min e quizzes rápidos.</p>
+      </div>
+      <div class="glass-card">
+        <h3 style="color: var(--primary); margin-bottom: 0.45rem;">📖 Feito para Dislexia</h3>
+        <p style="font-size: 0.9rem; color: var(--text-muted);">Fundo papel creme sem brilho agressivo, fonte OpenDyslexic, Leitura Biônica, Régua Guiada e narração em voz alta ajustável.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2. AUTH PAGE -->
+  <section id="page-auth" class="page-section">
+    <div style="text-align: center; margin-bottom: 1.5rem;">
+      <a class="logo-winx" onclick="navigateTo('page-landing')">AdaptaW<span class="star-i">★</span>nx</a>
+      <p style="color: var(--text-muted); font-size: 0.92rem; margin-top: 0.3rem;">Acesse sua conta para converter PDFs/Word e salvar seus materiais adaptados</p>
+    </div>
+
+    <div class="auth-container">
+      <div class="glass-card">
+        <h2 style="margin-bottom: 1.2rem; color: var(--primary); font-weight: 900;">Já tenho conta</h2>
+        <form id="login-form" onsubmit="handleLogin(event)">
+          <div class="input-group">
+            <label for="login-email">E-mail</label>
+            <input type="email" id="login-email" class="form-control" placeholder="aluno@escola.edu.br" required>
+          </div>
+          <div class="input-group">
+            <label for="login-password">Senha</label>
+            <input type="password" id="login-password" class="form-control" placeholder="••••••••" required>
+          </div>
+          <button type="submit" id="btn-login-submit" class="btn btn-primary" style="width: 100%;">Entrar na Plataforma</button>
+        </form>
+
+        <div style="margin-top: 1.2rem; padding-top: 1rem; border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: 0.5rem;">
+          <small style="color: var(--text-muted); font-weight: 700;">Testar agora em 1 clique:</small>
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem;">
+            <button type="button" class="btn btn-secondary btn-sm" onclick="quickDemoLogin('aluno@escola.edu.br', '123')">🎓 Entrar Aluno</button>
+            <button type="button" class="btn btn-secondary btn-sm" onclick="quickDemoLogin('professor@escola.edu.br', '123')">👩‍🏫 Entrar Professor</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="glass-card">
+        <h2 style="margin-bottom: 1.2rem; color: var(--primary); font-weight: 900;">Criar Novo Perfil</h2>
+        <form id="register-form" onsubmit="handleRegister(event)">
+          <div class="input-group">
+            <label for="reg-name">Nome Completo</label>
+            <input type="text" id="reg-name" class="form-control" placeholder="Seu nome" required>
+          </div>
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem;">
+            <div class="input-group">
+              <label for="reg-serie">Série</label>
+              <select id="reg-serie" class="form-control">
+                <option value="1º Ano">1º Ano</option>
+                <option value="2º Ano">2º Ano</option>
+                <option value="3º Ano">3º Ano</option>
+              </select>
+            </div>
+            <div class="input-group">
+              <label for="reg-turma">Turma</label>
+              <select id="reg-turma" class="form-control">
+                <option value="1 A">Turma 1 A</option>
+                <option value="1 B">Turma 1 B</option>
+                <option value="2 A">Turma 2 A</option>
+                <option value="2 B">Turma 2 B</option>
+                <option value="3 A">Turma 3 A</option>
+                <option value="3 B">Turma 3 B</option>
+              </select>
+            </div>
+          </div>
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem;">
+            <div class="input-group">
+              <label for="reg-role">Perfil</label>
+              <select id="reg-role" class="form-control">
+                <option value="Aluno">Aluno(a)</option>
+                <option value="Professor">Professor(a)</option>
+                <option value="Pais">Responsável</option>
+                <option value="Gestor">Gestor Escolar</option>
+              </select>
+            </div>
+            <div class="input-group">
+              <label for="reg-matricula">Matrícula (Opcional)</label>
+              <input type="text" id="reg-matricula" class="form-control" placeholder="Ex: 2026102">
+            </div>
+          </div>
+          <div class="input-group">
+            <label for="reg-email">E-mail</label>
+            <input type="email" id="reg-email" class="form-control" placeholder="voce@escola.edu.br" required>
+          </div>
+          <div class="input-group">
+            <label for="reg-pass">Criar Senha</label>
+            <input type="password" id="reg-pass" class="form-control" placeholder="Mínimo 4 caracteres" required minlength="4">
+          </div>
+          <button type="submit" id="btn-register-submit" class="btn btn-primary" style="width: 100%;">Concluir Cadastro</button>
+        </form>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3. QUESTIONNAIRE PAGE -->
+  <section id="page-questionnaire" class="page-section">
+    <div style="max-width: 760px; margin: 0 auto;">
+      <div class="glass-card">
+        <span class="badge">Personalização Cognitiva</span>
+        <h2 style="margin: 0.5rem 0 0.5rem; color: var(--primary); font-weight: 900;">Como você aprende com mais conforto?</h2>
+        <p style="margin-bottom: 1.5rem; color: var(--text-muted); font-size: 0.92rem;">Essas opções já pré-configuram o Conversor de PDF/Word e o Tutor Winx para o seu perfil.</p>
+
+        <form onsubmit="finishQuestionnaire(event)">
+          <div class="input-group">
+            <label>1. Selecione seu(s) perfil(is) de aprendizagem:</label>
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(165px, 1fr)); gap: 0.5rem;">
+              <label class="btn btn-secondary btn-sm" style="justify-content: flex-start;"><input type="checkbox" name="nd" value="TEA"> 🧩 TEA (Autismo)</label>
+              <label class="btn btn-secondary btn-sm" style="justify-content: flex-start;"><input type="checkbox" name="nd" value="TDAH"> ⚡ TDAH</label>
+              <label class="btn btn-secondary btn-sm" style="justify-content: flex-start;"><input type="checkbox" name="nd" value="Dislexia"> 📖 Dislexia</label>
+              <label class="btn btn-secondary btn-sm" style="justify-content: flex-start;"><input type="checkbox" name="nd" value="Discalculia"> 🔢 Discalculia</label>
+              <label class="btn btn-secondary btn-sm" style="justify-content: flex-start;"><input type="checkbox" name="nd" value="Outro"> ✨ Outro</label>
+            </div>
+          </div>
+
+          <div class="input-group">
+            <label>2. Formato que mais te ajuda:</label>
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(185px, 1fr)); gap: 0.5rem;">
+              <label class="btn btn-secondary btn-sm" style="justify-content: flex-start;"><input type="radio" name="style" value="Visual" checked> Mapas Mentais</label>
+              <label class="btn btn-secondary btn-sm" style="justify-content: flex-start;"><input type="radio" name="style" value="TextoCurto"> Micro-Blocos Curtos</label>
+              <label class="btn btn-secondary btn-sm" style="justify-content: flex-start;"><input type="radio" name="style" value="Audio"> Áudio Narrado</label>
+              <label class="btn btn-secondary btn-sm" style="justify-content: flex-start;"><input type="radio" name="style" value="Quiz"> Quizzes Rápidos</label>
+            </div>
+          </div>
+
+          <div class="input-group">
+            <label for="q-obs">3. O que mais te incomoda ou ajuda nos estudos? (Opcional)</label>
+            <textarea id="q-obs" class="form-control" rows="3" placeholder="Ex: Textos longos sem pausas me cansam; prefiro exemplos práticos..."></textarea>
+          </div>
+
+          <button type="submit" class="btn btn-primary" style="width: 100%;">Salvar e Abrir Conversor IA</button>
+        </form>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4. DASHBOARD (CONVERSOR IA DE PDF/WORD COMO PRIORIDADE #1) -->
+  <section id="page-dashboard" class="page-section">
+    <div class="dashboard-layout">
+      <aside class="sidebar glass-card">
+        <a class="logo-winx" style="font-size: 1.35rem; margin: 0.25rem 0 0.85rem 0.4rem;" onclick="switchDashTab('tab-converter', document.querySelector('[data-tab=tab-converter]'))">
+          AdaptaW<span class="star-i">★</span>nx
+        </a>
+        <button class="sidebar-btn active" data-tab="tab-converter" onclick="switchDashTab('tab-converter', this)">✨ Converter PDF / Word</button>
+        <button class="sidebar-btn" data-tab="tab-areas" onclick="switchDashTab('tab-areas', this)">📚 Biblioteca & Leitor</button>
+        <button class="sidebar-btn" data-tab="tab-home" onclick="switchDashTab('tab-home', this)">📊 Meu Progresso</button>
+        <button class="sidebar-btn" data-tab="tab-quiz" onclick="switchDashTab('tab-quiz', this)">🎯 Quizzes & Revisão</button>
+        <button class="sidebar-btn" data-tab="tab-chat" onclick="switchDashTab('tab-chat', this)">💬 Tutor Winx IA</button>
+        <button class="sidebar-btn" data-tab="tab-teacher" onclick="switchDashTab('tab-teacher', this)">👩‍🏫 Área do Professor</button>
+        <button class="sidebar-btn" data-tab="tab-profile" onclick="switchDashTab('tab-profile', this)">👤 Meu Perfil</button>
+        <div style="margin-top: 0.75rem; padding-top: 0.75rem; border-top: 1px solid var(--border);">
+          <button class="sidebar-btn" style="color: var(--danger);" onclick="handleLogout()">🚪 Sair da Conta</button>
+        </div>
+      </aside>
+
+      <main class="main-content" style="min-width: 0;">
+        <header class="dash-header glass-card">
+          <div>
+            <h3 id="user-greeting" style="font-weight: 900; font-size: 1.15rem;">Olá!</h3>
+            <small id="user-profile-badge" style="color: var(--text-muted); font-weight: 700;">Carregando perfil...</small>
+          </div>
+          <div style="display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap;">
+            <input type="text" id="global-search-input" class="form-control" placeholder="🔎 Buscar na biblioteca..." style="width: 230px; padding: 0.5rem 0.9rem;" oninput="handleGlobalSearch(this.value)">
+          </div>
+        </header>
+
+        <!-- TAB #1 (PRIORIDADE): CONVERSOR IA DE PDF, WORD (.DOCX), TXT E FOTO -->
+        <div id="tab-converter" class="dash-tab">
+          <div class="glass-card">
+            <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; flex-wrap: wrap; margin-bottom: 1.1rem;">
+              <div>
+                <span id="converter-model-badge" class="badge">✨ Ferramenta Principal • Leitura Real de Documentos</span>
+                <h2 style="margin-top: 0.45rem; color: var(--primary); font-weight: 900; font-size: 1.45rem;">Gerar PDF / Apostila Adaptada e Ilustrada com IA</h2>
+                <p style="color: var(--text-muted); font-size: 0.92rem; max-width: 64ch; margin-top: 0.25rem;">
+                  Envie um <strong>PDF</strong>, documento <strong>Word (.docx)</strong>, texto ou <strong>foto</strong>. O Gemini analisa visualmente o material e gera uma <strong>nova apostila adaptada e ilustrada</strong> com gravuras educativas, textos revisados, glossário, questões adaptadas e botão para baixar em PDF A4.
+                </p>
+              </div>
+            </div>
+
+            <!-- System Status Banners (DB & AI) -->
+            <div id="db-status-banner" style="display: none; margin-bottom: 1rem; padding: 0.9rem 1.1rem; border-radius: 14px; background: #fee2e2; border: 1.5px solid #dc2626; color: #7f1d1d; font-size: 0.86rem; font-weight: 700;">
+              🚨 <strong>Banco de Dados não conectado neste projeto da Vercel!</strong> Sem conectar o Postgres, contas e materiais não ficam salvos. Vá na Vercel → <strong>Storage → Connect Project (Neon Postgres)</strong> e faça <strong>Redeploy</strong>.
+            </div>
+            <div id="ai-status-banner" style="display: none; margin-bottom: 1.15rem; padding: 0.9rem 1.1rem; border-radius: 14px; background: var(--warn-soft); border: 1.5px solid var(--warn-border); font-size: 0.86rem; font-weight: 700;">
+              ⚠️ <strong>Atenção:</strong> A variável <code>GEMINI_API_KEY</code> ainda não está configurada na Vercel. Sem ela, o app usa apenas o modo offline básico (sem visão de PDF e sem ilustrações do Gemini 4). Adicione sua chave em <strong>Vercel → Settings → Environment Variables</strong> e faça <strong>Redeploy</strong>.
+            </div>
+
+            <!-- Last Generated Material Quick Access Card -->
+            <div id="last-generated-card" style="display: none; margin-bottom: 1.25rem; padding: 1rem 1.2rem; border-radius: 16px; background: var(--primary-soft); border: 2px solid var(--primary); align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap;">
+              <div>
+                <span class="badge">✅ Material Gerado com Sucesso</span>
+                <h4 id="last-generated-title" style="margin-top: 0.35rem; font-weight: 900; color: var(--primary);"></h4>
+              </div>
+              <button type="button" id="btn-open-last-generated" class="btn btn-primary btn-sm">📘 Abrir Apostila Ilustrada</button>
+            </div>
+
+            <form onsubmit="handleAiConvert(event)">
+              <!-- Passo 1: Upload Real PDF / Word / TXT / Foto -->
+              <div style="margin-bottom: 1.1rem;">
+                <p style="font-weight: 800; font-size: 0.9rem; margin-bottom: 0.6rem;">
+                  <span class="step-badge">1</span>Envie seu arquivo ou cole o texto da aula
+                </p>
+
+                <div
+                  id="doc-dropzone"
+                  class="doc-dropzone"
+                  onclick="document.getElementById('conv-file').click()"
+                  ondragover="event.preventDefault(); this.classList.add('drag-over');"
+                  ondragleave="this.classList.remove('drag-over');"
+                  ondrop="handleDocDrop(event)"
+                >
+                  <div style="font-size: 1.85rem; margin-bottom: 0.35rem;">📄</div>
+                  <strong style="font-size: 1rem; color: var(--text-main);">Clique aqui ou arraste seu material didático</strong>
+                  <p id="dropzone-status" style="font-size: 0.85rem; color: var(--text-muted); margin-top: 0.3rem;">
+                    Leitura instantânea de PDFs (várias páginas), Word (.docx), texto ou foto
+                  </p>
+                  <div class="format-pills">
+                    <span class="format-pill">📕 PDF (.pdf)</span>
+                    <span class="format-pill">📘 Word (.docx)</span>
+                    <span class="format-pill">📝 Texto (.txt / .md)</span>
+                    <span class="format-pill">📷 Foto do Caderno (.jpg / .png)</span>
+                  </div>
+                  <input
+                    type="file"
+                    id="conv-file"
+                    style="display: none;"
+                    accept=".pdf,.docx,.txt,.md,.csv,image/*"
+                    onchange="handleDocumentFileSelect(event)"
+                  >
+                </div>
+
+                <!-- File Loaded Indicator -->
+                <div id="loaded-file-bar" style="display: none; align-items: center; justify-content: space-between; gap: 0.75rem; background: var(--surface-soft); border: 1px solid var(--border-strong); border-radius: 14px; padding: 0.75rem 1rem; margin-bottom: 1rem; flex-wrap: wrap;">
+                  <div style="display: flex; align-items: center; gap: 0.6rem; min-width: 0;">
+                    <span id="loaded-file-badge" class="badge">PDF</span>
+                    <strong id="loaded-file-name" style="font-size: 0.88rem;"></strong>
+                    <small id="loaded-file-meta" style="color: var(--text-muted); font-weight: 700;"></small>
+                  </div>
+                  <button type="button" class="btn btn-secondary btn-sm" onclick="clearLoadedFile()">✕ Trocar arquivo</button>
+                </div>
+
+                <!-- Quick samples -->
+                <div style="display: flex; gap: 0.45rem; flex-wrap: wrap; margin-bottom: 0.9rem; align-items: center;">
+                  <small style="color: var(--text-muted); font-weight: 700;">Sem arquivo agora? Teste um texto pronto:</small>
+                  <button type="button" class="acc-btn" onclick="loadConverterSample('fotossintese')">🌱 Fotossíntese</button>
+                  <button type="button" class="acc-btn" onclick="loadConverterSample('revolucao')">🏭 Revolução Industrial</button>
+                  <button type="button" class="acc-btn" onclick="loadConverterSample('fracoes')">➗ Frações</button>
+                </div>
+
+                <div style="display: grid; grid-template-columns: 2fr 1fr; gap: 0.75rem;">
+                  <div class="input-group">
+                    <label for="conv-title">Título do Material *</label>
+                    <input type="text" id="conv-title" class="form-control" placeholder="Ex: Capítulo 3 – Sistema Solar" required>
+                  </div>
+                  <div class="input-group">
+                    <label for="conv-subject">Área do Conhecimento</label>
+                    <select id="conv-subject" class="form-control">
+                      <option value="Exatas e Natureza">Exatas e Natureza</option>
+                      <option value="Ciências Humanas">Ciências Humanas</option>
+                      <option value="Linguagens">Linguagens</option>
+                      <option value="Informática">Informática</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div class="input-group">
+                  <label for="conv-text">Conteúdo Extraído (ou cole o texto aqui)</label>
+                  <textarea id="conv-text" class="form-control" rows="5" placeholder="Ao enviar um PDF ou Word, o texto extraído aparece aqui automaticamente para você revisar antes de adaptar..."></textarea>
+                </div>
+              </div>
+
+              <!-- Passo 2: Perfil Neurodivergente -->
+              <div style="margin-bottom: 1.25rem; padding-top: 0.9rem; border-top: 1px solid var(--border);">
+                <p style="font-weight: 800; font-size: 0.9rem; margin-bottom: 0.65rem;">
+                  <span class="step-badge">2</span>Escolha para qual(is) perfil(is) adaptar
+                </p>
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(195px, 1fr)); gap: 0.55rem; margin-bottom: 0.85rem;">
+                  <label class="btn btn-secondary btn-sm" style="justify-content: flex-start;"><input type="checkbox" name="conv-profile" value="TEA" checked> 🧩 TEA (Literal e Previsível)</label>
+                  <label class="btn btn-secondary btn-sm" style="justify-content: flex-start;"><input type="checkbox" name="conv-profile" value="TDAH" checked> ⚡ TDAH (Micro-Blocos)</label>
+                  <label class="btn btn-secondary btn-sm" style="justify-content: flex-start;"><input type="checkbox" name="conv-profile" value="Dislexia"> 📖 Dislexia (Frases Curtas)</label>
+                  <label class="btn btn-secondary btn-sm" style="justify-content: flex-start;"><input type="checkbox" name="conv-profile" value="Discalculia"> 🔢 Discalculia (Passo a Passo)</label>
+                </div>
+                <label class="btn btn-secondary btn-sm" style="justify-content: flex-start;">
+                  <input type="checkbox" id="conv-gen-quiz" checked> 🎯 Gerar também um Quiz Automático para revisão
+                </label>
+              </div>
+
+              <!-- Passo 3: Converter -->
+              <button type="submit" id="btn-convert-ai" class="btn btn-primary" style="width: 100%; padding: 0.95rem; font-size: 1rem;">
+                ✨ Converter Material para Formato Inclusivo
+              </button>
+            </form>
+          </div>
+        </div>
+
+        <!-- TAB: BIBLIOTECA & LEITOR INCLUSIVO EM MICRO-BLOCOS -->
+        <div id="tab-areas" class="dash-tab" style="display: none;">
+          <div id="library-browser">
+            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem; margin-bottom: 1rem;">
+              <h3 style="color: var(--primary); font-weight: 900;">📚 Biblioteca de Materiais Adaptados</h3>
+              <div style="display: flex; gap: 0.4rem; flex-wrap: wrap;" id="subject-filter-bar">
+                <button class="acc-btn active" onclick="filterMaterialsBySubject('Todas', this)">Todas</button>
+                <button class="acc-btn" onclick="filterMaterialsBySubject('Exatas e Natureza', this)">Exatas e Natureza</button>
+                <button class="acc-btn" onclick="filterMaterialsBySubject('Ciências Humanas', this)">Ciências Humanas</button>
+                <button class="acc-btn" onclick="filterMaterialsBySubject('Linguagens', this)">Linguagens</button>
+                <button class="acc-btn" onclick="filterMaterialsBySubject('Informática', this)">Informática</button>
+              </div>
+            </div>
+            <div id="library-materials-grid" class="cards-grid-3"></div>
+          </div>
+
+          <!-- Inclusive Micro-Block Reader -->
+          <div id="material-reader-view" class="glass-card" style="display: none;">
+            <div class="no-print" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.65rem; margin-bottom: 1rem; padding-bottom: 0.9rem; border-bottom: 1px solid var(--border);">
+              <button class="btn btn-secondary btn-sm" onclick="closeMaterialReader()">← Voltar</button>
+              <div style="display: flex; gap: 0.4rem; align-items: center; flex-wrap: wrap;">
+                <button id="btn-focus-timer" class="acc-btn" onclick="toggleFocusTimer()" title="Timer calmo de 10 minutos para manter o foco sem ansiedade">⏱ Foco 10:00</button>
+                <select id="speech-rate" class="acc-btn" title="Velocidade da voz">
+                  <option value="0.78">0.8x Lento</option>
+                  <option value="0.94" selected>1.0x Normal</option>
+                  <option value="1.15">1.15x Rápido</option>
+                </select>
+                <button class="btn btn-primary btn-sm" onclick="playCurrentMaterialAudio()">🔊 Ouvir Tudo</button>
+                <button class="btn btn-secondary btn-sm" onclick="stopSpeech()">⏹ Parar</button>
+                <button id="btn-illustrate-all" class="btn btn-secondary btn-sm" onclick="generateAllMissingIllustrations(true)">🎨 Gerar Ilustrações IA</button>
+                <button id="btn-download-pdf" class="btn btn-primary btn-sm" onclick="exportWorkbookToPdf()">📥 Baixar PDF (A4)</button>
+                <button class="btn btn-secondary btn-sm" onclick="window.print()" title="Imprimir ou salvar via diálogo do navegador">🖨️</button>
+              </div>
+            </div>
+
+            <div class="reading-lane">
+              <div id="reader-tags" style="margin-bottom: 0.45rem; display: flex; gap: 0.35rem; flex-wrap: wrap;"></div>
+              <h2 id="reader-title" style="font-weight: 900; margin-bottom: 0.75rem; color: var(--primary); font-size: 1.5rem;"></h2>
+
+              <!-- Reading Progress Bar (TDAH / TEA predictability) -->
+              <div class="no-print" style="margin-bottom: 1rem;">
+                <div style="display: flex; justify-content: space-between; font-size: 0.8rem; font-weight: 800; color: var(--text-muted);">
+                  <span id="reader-progress-label">Progresso de leitura: 0%</span>
+                  <span>Marque cada bloco conforme avança ✓</span>
+                </div>
+                <div class="quiz-progress-bar" style="margin: 0.35rem 0 0;"><div id="reader-progress-fill" class="quiz-progress-fill"></div></div>
+              </div>
+
+              <div class="reader-tabs no-print">
+                <button class="reader-tab-btn active" onclick="switchReaderSubtab('sub-adapted', this)">📖 Micro-Blocos</button>
+                <button class="reader-tab-btn" onclick="switchReaderSubtab('sub-mindmap', this)">🧠 Mapa Mental</button>
+                <button class="reader-tab-btn" onclick="switchReaderSubtab('sub-flashcards', this)">🃏 Flashcards</button>
+                <button class="reader-tab-btn" onclick="switchReaderSubtab('sub-original', this)">📄 Texto Original</button>
+              </div>
+
+              <div id="sub-adapted" class="reader-subtab"></div>
+              <div id="sub-mindmap" class="reader-subtab" style="display: none;"></div>
+              <div id="sub-flashcards" class="reader-subtab" style="display: none;"></div>
+              <div id="sub-original" class="reader-subtab" style="display: none;"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB: MEU PROGRESSO (HOME STATS) -->
+        <div id="tab-home" class="dash-tab" style="display: none;">
+          <div class="cards-grid-4">
+            <div class="glass-card">
+              <small style="color: var(--text-muted); font-weight: 700;">Materiais Adaptados</small>
+              <p id="stat-materials" style="font-size: 2rem; font-weight: 900; color: var(--primary); margin-top: 0.2rem;">0</p>
+              <small style="color: var(--text-muted);">Prontos para estudo</small>
+            </div>
+            <div class="glass-card">
+              <small style="color: var(--text-muted); font-weight: 700;">Quizzes Concluídos</small>
+              <p id="stat-quizzes" style="font-size: 2rem; font-weight: 900; color: var(--primary); margin-top: 0.2rem;">0</p>
+              <small style="color: var(--text-muted);">Salvos no histórico</small>
+            </div>
+            <div class="glass-card">
+              <small style="color: var(--text-muted); font-weight: 700;">Média de Acertos</small>
+              <p id="stat-accuracy" style="font-size: 2rem; font-weight: 900; color: var(--primary); margin-top: 0.2rem;">—</p>
+              <small style="color: var(--text-muted);">Nos quizzes realizados</small>
+            </div>
+            <div class="glass-card">
+              <small style="color: var(--text-muted); font-weight: 700;">Sua Turma</small>
+              <p id="stat-turma" style="font-size: 2rem; font-weight: 900; color: var(--primary); margin-top: 0.2rem;">1 A</p>
+              <small id="stat-serie" style="color: var(--text-muted);">1º Ano</small>
+            </div>
+          </div>
+
+          <div class="glass-card">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; flex-wrap: wrap; gap: 0.5rem;">
+              <h3 style="color: var(--primary); font-weight: 900;">📚 Materiais Recentes</h3>
+              <button class="btn btn-primary btn-sm" onclick="switchDashTab('tab-converter', document.querySelector('[data-tab=tab-converter]'))">✨ Converter Novo PDF/Word</button>
+            </div>
+            <div id="home-materials-list" style="display: flex; flex-direction: column; gap: 0.75rem;"></div>
+          </div>
+        </div>
+
+        <!-- TAB: CHAT TUTOR WINX IA -->
+        <div id="tab-chat" class="dash-tab" style="display: none;">
+          <div class="glass-card chat-box">
+            <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border); padding-bottom: 0.75rem; flex-wrap: wrap; gap: 0.5rem;">
+              <div>
+                <strong style="font-size: 1rem;">💬 Tutor Virtual Winx IA</strong>
+                <div style="font-size: 0.8rem; color: var(--primary); font-weight: 700;">Explicações calmas, diretas e sem rodeios</div>
+              </div>
+              <div style="display: flex; gap: 0.35rem; flex-wrap: wrap;">
+                <button class="acc-btn" onclick="quickChat('Explique as Leis de Newton em 3 passos simples')">⚡ Leis de Newton</button>
+                <button class="acc-btn" onclick="quickChat('Crie um mapa mental sobre Era Vargas')">🧠 Mapa Mental</button>
+              </div>
+            </div>
+
+            <div id="chat-messages" class="chat-messages">
+              <div class="message-bubble msg-bot">Olá! Sou o Winx. Pode me fazer qualquer pergunta sobre a matéria da escola — eu explico com frases curtas, literais e exemplos práticos.</div>
+            </div>
+
+            <div class="chat-input-area">
+              <input type="text" id="chat-input" class="form-control" placeholder="Digite sua dúvida..." onkeydown="if(event.key==='Enter') sendChatMessage()">
+              <button class="btn btn-primary" onclick="sendChatMessage()">Enviar</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB: QUIZZES -->
+        <div id="tab-quiz" class="dash-tab" style="display: none;">
+          <div id="quiz-selection-screen" class="glass-card">
+            <h3 style="margin-bottom: 0.4rem; color: var(--primary); font-weight: 900;">🎯 Quizzes Adaptados</h3>
+            <p style="margin-bottom: 1.25rem; color: var(--text-muted); font-size: 0.9rem;">Pratique no seu ritmo, sem cronômetro de pressão e com explicação acolhedora a cada resposta.</p>
+            <div id="quizzes-grid" class="cards-grid-3"></div>
+          </div>
+
+          <div id="quiz-runner-screen" class="glass-card" style="display: none;">
+            <div class="reading-lane">
+              <div style="display: flex; justify-content: space-between; align-items: center;">
+                <span id="quiz-topic-title" class="badge">Quiz</span>
+                <span id="quiz-counter" style="font-weight: 800; font-size: 0.88rem;">Pergunta 1 de 3</span>
+              </div>
+              <div class="quiz-progress-bar"><div id="quiz-progress-fill" class="quiz-progress-fill"></div></div>
+              <h3 id="quiz-question-text" style="margin-bottom: 1.1rem; font-weight: 800;"></h3>
+              <div id="quiz-options-container"></div>
+              <div id="quiz-feedback-box" style="display: none; margin-top: 1rem; padding: 1rem; border-radius: 14px; font-size: 0.92rem;"></div>
+              <div style="display: flex; justify-content: flex-end; margin-top: 1.25rem;">
+                <button id="btn-next-question" class="btn btn-primary" style="display: none;" onclick="nextQuizQuestion()">Próxima Pergunta →</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB: ÁREA DO PROFESSOR -->
+        <div id="tab-teacher" class="dash-tab" style="display: none;">
+          <div class="glass-card" style="margin-bottom: 1.25rem;">
+            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.6rem;">
+              <h3 style="color: var(--primary); font-weight: 900;">👩‍🏫 Painel Docente</h3>
+              <span id="teacher-role-badge" class="badge">Acesso Docente</span>
+            </div>
+            <p style="margin-bottom: 1rem; color: var(--text-muted); font-size: 0.9rem;">Envie o PDF, Word (.docx) ou texto da aula para gerar automaticamente o material adaptado para toda a turma.</p>
+            <button class="btn btn-primary" onclick="switchDashTab('tab-converter', document.querySelector('[data-tab=tab-converter]'))">✨ Abrir Conversor de PDF / Word para a Turma</button>
+          </div>
+
+          <div class="glass-card">
+            <h4 style="color: var(--primary); font-weight: 900; margin-bottom: 0.9rem;">Gerenciar Materiais Publicados</h4>
+            <div id="teacher-materials-manage" style="display: flex; flex-direction: column; gap: 0.65rem;"></div>
+          </div>
+        </div>
+
+        <!-- TAB: MEU PERFIL -->
+        <div id="tab-profile" class="dash-tab" style="display: none;">
+          <div class="glass-card">
+            <h3 style="margin-bottom: 1.2rem; color: var(--primary); font-weight: 900;">👤 Meu Perfil & Preferências</h3>
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.85rem;">
+              <div class="input-group">
+                <label>Nome</label>
+                <input type="text" id="profile-name" class="form-control" readonly>
+              </div>
+              <div class="input-group">
+                <label>Turma & Perfil</label>
+                <input type="text" id="profile-turma" class="form-control" readonly>
+              </div>
+            </div>
+            <div class="input-group">
+              <label>E-mail</label>
+              <input type="text" id="profile-email" class="form-control" readonly>
+            </div>
+            <div class="input-group">
+              <label for="prof-obs">Observações de Aprendizagem:</label>
+              <textarea id="prof-obs" class="form-control" rows="4" placeholder="Escreva o que ajuda você a estudar com tranquilidade..."></textarea>
+            </div>
+            <div style="display: flex; gap: 0.75rem; flex-wrap: wrap;">
+              <button class="btn btn-primary" onclick="handleSaveProfileObs()">💾 Salvar Preferências</button>
+              <button class="btn btn-secondary" onclick="navigateTo('page-questionnaire')">⚙️ Refazer Questionário Cognitivo</button>
+            </div>
+          </div>
+        </div>
+      </main>
+    </div>
+  </section>
+
+  <script>
+    const API_BASE = window.location.pathname.startsWith('/adaptawinx') ? '/adaptawinx/api' : '/api';
+    let currentUser = null;
+    let currentToken = null;
+    let currentPrefs = null;
+    let allMaterials = [];
+    let allQuizzes = [];
+    let selectedSubjectFilter = 'Todas';
+    let currentReaderMaterial = null;
+    let completedBlocksSet = new Set();
+    let bionicEnabled = false;
+    let uploadedPdfBase64 = '';
+    let uploadedPageImages = [];
+    let uploadedImageBase64 = '';
+    let uploadedFileName = '';
+    let activeQuiz = null;
+    let currentQuestionIdx = 0;
+    let quizScore = 0;
+    let focusTimerInterval = null;
+    let focusSecondsLeft = 600;
+
+    // ── Sensory-Friendly Toast ───────────────────────────────────────────────
+    function showToast(message, type = 'success') {
+      const container = document.getElementById('toast-container');
+      const el = document.createElement('div');
+      el.className = `toast-item ${type === 'error' ? 'error' : ''}`;
+      el.textContent = message;
+      container.appendChild(el);
+      setTimeout(() => { el.style.opacity = '0'; setTimeout(() => el.remove(), 220); }, 3600);
+    }
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    /** Formats text with optional Bionic Reading (bolds first half of each word) */
+    function formatReadableText(text) {
+      const safe = escapeHtml(text);
+      if (!bionicEnabled) return safe;
+      return safe.replace(/\b([A-Za-zÀ-ÿ]{3,})\b/g, (word) => {
+        const split = Math.ceil(word.length * 0.45);
+        return `<strong>${word.slice(0, split)}</strong>${word.slice(split)}`;
+      });
+    }
+
+    async function safeParseJsonResponse(res) {
+      const text = await res.text();
+      try {
+        return JSON.parse(text);
+      } catch {
+        if (res.status === 413) {
+          throw new Error('Arquivo muito grande para envio direto (limite de 4,5 MB da Vercel). Envie um PDF menor ou cole o texto.');
+        }
+        if (res.status === 504 || res.status === 502) {
+          throw new Error('A IA demorou mais que o tempo limite do servidor (504). Tente novamente com um PDF menor ou menos páginas.');
+        }
+        throw new Error(`Erro no servidor (${res.status}): ${text.slice(0, 140)}`);
+      }
+    }
+    function authHeaders() {
+      const h = { 'Content-Type': 'application/json' };
+      if (currentToken) h['Authorization'] = `Bearer ${currentToken}`;
+      if (currentUser?.email) h['x-user-email'] = currentUser.email;
+      return h;
+    }
+
+    // ── Accessibility Persistence & Guided Reading Ruler ─────────────────────
+    let currentFontSize = parseInt(localStorage.getItem('aw_font_size') || '16', 10);
+
+    function applySavedAccessibility() {
+      document.documentElement.style.fontSize = `${currentFontSize}px`;
+      const prefs = JSON.parse(localStorage.getItem('aw_acc_prefs') || '{}');
+      const map = {
+        'dyslexia-font': 'acc-dyslexia',
+        'ruler-active': 'acc-ruler',
+        'focus-mode': 'acc-focus',
+        'calm-blue': 'acc-blue',
+        'dark-mode': 'acc-dark',
+        'high-contrast': 'acc-contrast'
+      };
+      Object.entries(map).forEach(([cls, btnId]) => {
+        if (prefs[cls]) {
+          document.body.classList.add(cls);
+          document.getElementById(btnId)?.classList.add('active');
+        }
+      });
+      if (prefs.bionic) {
+        bionicEnabled = true;
+        document.getElementById('acc-bionic')?.classList.add('active');
+      }
+    }
+
+    function saveAccFlag(key, value) {
+      const prefs = JSON.parse(localStorage.getItem('aw_acc_prefs') || '{}');
+      prefs[key] = value;
+      localStorage.setItem('aw_acc_prefs', JSON.stringify(prefs));
+    }
+
+    function togglePref(className, btn) {
+      const active = document.body.classList.toggle(className);
+      btn?.classList.toggle('active', active);
+      saveAccFlag(className, active);
+      if (className === 'ruler-active') {
+        showToast(active ? '📏 Régua de Leitura ativada!' : 'Régua de Leitura desativada.');
+      } else if (className === 'focus-mode') {
+        showToast(active ? '🎯 Modo Foco ativado (menu lateral oculto).' : 'Modo Foco desativado.');
+      }
+    }
+
+    function toggleCalmBlue(btn) {
+      document.body.classList.remove('dark-mode', 'high-contrast');
+      document.getElementById('acc-dark')?.classList.remove('active');
+      document.getElementById('acc-contrast')?.classList.remove('active');
+      togglePref('calm-blue', btn);
+    }
+
+    function toggleBionicReading(btn) {
+      bionicEnabled = !bionicEnabled;
+      btn?.classList.toggle('active', bionicEnabled);
+      saveAccFlag('bionic', bionicEnabled);
+      if (currentReaderMaterial) renderReaderAdaptedBlocks();
+      showToast(bionicEnabled ? '👁️ Leitura Biônica ativada!' : 'Leitura Biônica desativada.');
+    }
+
+    function changeFontSize(delta) {
+      currentFontSize = Math.min(22, Math.max(13, currentFontSize + delta));
+      document.documentElement.style.fontSize = `${currentFontSize}px`;
+      localStorage.setItem('aw_font_size', String(currentFontSize));
+    }
+
+    const rulerEl = document.getElementById('reading-ruler');
+    document.addEventListener('mousemove', (e) => {
+      if (document.body.classList.contains('ruler-active')) rulerEl.style.top = `${e.clientY}px`;
+    });
+    document.addEventListener('touchmove', (e) => {
+      if (document.body.classList.contains('ruler-active') && e.touches[0]) rulerEl.style.top = `${e.touches[0].clientY}px`;
+    }, { passive: true });
+
+    // ── Calm 10-Minute Focus Timer (TDAH) ────────────────────────────────────
+    function toggleFocusTimer() {
+      const btn = document.getElementById('btn-focus-timer');
+      if (focusTimerInterval) {
+        clearInterval(focusTimerInterval);
+        focusTimerInterval = null;
+        focusSecondsLeft = 600;
+        btn.classList.remove('active');
+        btn.innerText = '⏱ Foco 10:00';
+        return;
+      }
+      btn.classList.add('active');
+      showToast('⏱ Timer calmo de 10 minutos iniciado. Estude no seu ritmo!');
+      focusTimerInterval = setInterval(() => {
+        focusSecondsLeft--;
+        const m = String(Math.floor(focusSecondsLeft / 60)).padStart(2, '0');
+        const s = String(focusSecondsLeft % 60).padStart(2, '0');
+        btn.innerText = `⏱ ${m}:${s}`;
+        if (focusSecondsLeft <= 0) {
+          clearInterval(focusTimerInterval);
+          focusTimerInterval = null;
+          focusSecondsLeft = 600;
+          btn.classList.remove('active');
+          btn.innerText = '⏱ Foco 10:00';
+          showToast('🎉 10 minutos concluídos! Que tal uma pausa de 2 minutos para água?');
+        }
+      }, 1000);
+    }
+
+    // ── Navigation ───────────────────────────────────────────────────────────
+    function navigateTo(pageId) {
+      document.querySelectorAll('.page-section').forEach((s) => s.classList.remove('active'));
+      document.getElementById(pageId)?.classList.add('active');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function switchDashTab(tabId, btnEl) {
+      document.querySelectorAll('.dash-tab').forEach((t) => (t.style.display = 'none'));
+      document.querySelectorAll('.sidebar-btn').forEach((b) => b.classList.remove('active'));
+      const el = document.getElementById(tabId);
+      if (el) el.style.display = 'block';
+      if (btnEl) btnEl.classList.add('active');
+      if (tabId === 'tab-areas' && !currentReaderMaterial) closeMaterialReader();
+      if (tabId === 'tab-quiz') loadQuizzes();
+      if (tabId === 'tab-teacher') renderTeacherMaterials();
+    }
+
+    // ── Session & Auth ───────────────────────────────────────────────────────
+    document.addEventListener('DOMContentLoaded', async () => {
+      applySavedAccessibility();
+      if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});
+
+      // Check backend DB & AI status on boot
+      fetch(`${API_BASE}/health`, { cache: 'no-store' })
+        .then((r) => r.json())
+        .then((h) => {
+          const aiBanner = document.getElementById('ai-status-banner');
+          const dbBanner = document.getElementById('db-status-banner');
+          if (aiBanner && h && h.ai === false) {
+            aiBanner.style.display = 'block';
+          }
+          if (dbBanner && h && h.db === 'unconfigured') {
+            dbBanner.style.display = 'block';
+          }
+        })
+        .catch(() => {});
+
+      const savedUser = localStorage.getItem('adaptawinx_user');
+      const savedToken = localStorage.getItem('adaptawinx_token');
+      if (savedUser && savedToken) {
+        try {
+          currentUser = JSON.parse(savedUser);
+          currentToken = savedToken;
+          updateUserUI(currentUser, null);
+          navigateTo('page-dashboard');
+          await refreshAllData();
+        } catch {
+          localStorage.removeItem('adaptawinx_user');
+          localStorage.removeItem('adaptawinx_token');
+        }
+      }
+    });
+
+    function updateUserUI(user, prefs) {
+      if (!user) return;
+      currentPrefs = prefs || currentPrefs;
+      const needs = currentPrefs?.needs?.length ? currentPrefs.needs : ['TEA', 'TDAH'];
+      document.getElementById('user-greeting').innerText = `Olá, ${user.name}!`;
+      document.getElementById('user-profile-badge').innerText = `${user.role || 'Aluno'} • Turma ${user.turma || '1 A'} • Perfil: ${needs.join(', ')}`;
+      document.getElementById('stat-turma').innerText = user.turma || '1 A';
+      document.getElementById('stat-serie').innerText = user.serie || '1º Ano';
+
+      if (document.getElementById('profile-name')) document.getElementById('profile-name').value = user.name || '';
+      if (document.getElementById('profile-turma')) document.getElementById('profile-turma').value = `${user.role || 'Aluno'} • Turma ${user.turma || '1 A'} (${user.serie || '1º Ano'})`;
+      if (document.getElementById('profile-email')) document.getElementById('profile-email').value = user.email || '';
+      if (document.getElementById('prof-obs') && currentPrefs?.observations !== undefined) {
+        document.getElementById('prof-obs').value = currentPrefs.observations;
+      }
+
+      const modelBadge = document.getElementById('converter-model-badge');
+      if (modelBadge) {
+        const isProAccount = (user.email || '').toLowerCase() === 'lucaspraxlt@gmail.com';
+        modelBadge.innerText = isProAccount
+          ? '⚡ Gemini 4 Liberado (Conta Exclusiva)'
+          : '✨ Ferramenta Principal • Leitura Real de Documentos';
+      }
+
+      // Auto-sync user's neurodivergence profile checkboxes in Converter
+      if (currentPrefs?.needs?.length) {
+        document.querySelectorAll('input[name="conv-profile"]').forEach((cb) => {
+          cb.checked = currentPrefs.needs.includes(cb.value);
+        });
+      }
+    }
+
+    async function quickDemoLogin(email, password) {
+      document.getElementById('login-email').value = email;
+      document.getElementById('login-password').value = password;
+      await performLogin(email, password);
+    }
+
+    async function handleLogin(e) {
+      e.preventDefault();
+      await performLogin(document.getElementById('login-email').value, document.getElementById('login-password').value);
+    }
+
+    async function performLogin(email, password) {
+      const btn = document.getElementById('btn-login-submit');
+      if (btn) btn.disabled = true;
+      try {
+        const res = await fetch(`${API_BASE}/auth/login`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email, password })
+        });
+        const data = await safeParseJsonResponse(res);
+        if (!res.ok) throw new Error(data.error || 'Erro ao entrar');
+
+        currentUser = data.user;
+        currentToken = data.token;
+        currentPrefs = data.preferences || null;
+        localStorage.setItem('adaptawinx_user', JSON.stringify(data.user));
+        localStorage.setItem('adaptawinx_token', data.token);
+
+        updateUserUI(currentUser, currentPrefs);
+        showToast(`Bem-vindo(a), ${data.user.name}! ✨`);
+        navigateTo('page-dashboard');
+        switchDashTab('tab-converter', document.querySelector('[data-tab="tab-converter"]'));
+        await refreshAllData();
+      } catch (err) {
+        showToast(err.message || 'Falha no login', 'error');
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+    }
+
+    async function handleRegister(e) {
+      e.preventDefault();
+      const btn = document.getElementById('btn-register-submit');
+      btn.disabled = true;
+      try {
+        const res = await fetch(`${API_BASE}/auth/register`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            name: document.getElementById('reg-name').value,
+            serie: document.getElementById('reg-serie').value,
+            turma: document.getElementById('reg-turma').value,
+            role: document.getElementById('reg-role').value,
+            matricula: document.getElementById('reg-matricula').value,
+            email: document.getElementById('reg-email').value,
+            password: document.getElementById('reg-pass').value
+          })
+        });
+        const data = await safeParseJsonResponse(res);
+        if (!res.ok) throw new Error(data.error || 'Erro ao cadastrar');
+        currentUser = data.user;
+        currentToken = data.token;
+        localStorage.setItem('adaptawinx_user', JSON.stringify(data.user));
+        localStorage.setItem('adaptawinx_token', data.token);
+        updateUserUI(currentUser, null);
+        showToast('Conta criada! Vamos ajustar seu perfil de leitura.');
+        navigateTo('page-questionnaire');
+      } catch (err) {
+        showToast(err.message || 'Falha no cadastro', 'error');
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    function handleLogout() {
+      stopSpeech();
+      currentUser = null;
+      currentToken = null;
+      currentPrefs = null;
+      localStorage.removeItem('adaptawinx_user');
+      localStorage.removeItem('adaptawinx_token');
+      showToast('Sessão encerrada.');
+      navigateTo('page-landing');
+    }
+
+    async function finishQuestionnaire(e) {
+      e.preventDefault();
+      if (!currentUser) return navigateTo('page-auth');
+      const needs = Array.from(document.querySelectorAll('input[name="nd"]:checked')).map((c) => c.value);
+      const style = document.querySelector('input[name="style"]:checked')?.value || 'Visual';
+      const observations = document.getElementById('q-obs').value;
+      try {
+        const res = await fetch(`${API_BASE}/questionnaire`, {
+          method: 'POST',
+          headers: authHeaders(),
+          body: JSON.stringify({ userEmail: currentUser.email, needs, style, observations })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error);
+        currentPrefs = data.preferences;
+        updateUserUI(currentUser, currentPrefs);
+        showToast('Perfil salvo! O Conversor IA já está configurado para você.');
+        navigateTo('page-dashboard');
+        switchDashTab('tab-converter', document.querySelector('[data-tab="tab-converter"]'));
+        await refreshAllData();
+      } catch (err) {
+        showToast(err.message || 'Erro ao salvar', 'error');
+      }
+    }
+
+    // ── REAL PDF, WORD (.DOCX), TXT & IMAGE EXTRACTION IN BROWSER ────────────
+    function handleDocDrop(e) {
+      e.preventDefault();
+      document.getElementById('doc-dropzone').classList.remove('drag-over');
+      const file = e.dataTransfer?.files?.[0];
+      if (file) processDocumentFile(file);
+    }
+
+    function handleDocumentFileSelect(e) {
+      const file = e.target.files?.[0];
+      if (file) processDocumentFile(file);
+    }
+
+    function clearLoadedFile() {
+      uploadedPdfBase64 = '';
+      uploadedPageImages = [];
+      uploadedImageBase64 = '';
+      uploadedFileName = '';
+      document.getElementById('conv-file').value = '';
+      document.getElementById('loaded-file-bar').style.display = 'none';
+      document.getElementById('dropzone-status').innerText = 'Leitura visual nativa de PDFs, Word (.docx), texto ou foto pelo Gemini 4';
+    }
+
+    function showLoadedFileBar(badge, name, meta) {
+      document.getElementById('loaded-file-badge').innerText = badge;
+      document.getElementById('loaded-file-name').innerText = name;
+      document.getElementById('loaded-file-meta').innerText = meta;
+      document.getElementById('loaded-file-bar').style.display = 'flex';
+    }
+
+    async function processDocumentFile(file) {
+      const name = file.name || 'material';
+      const ext = name.split('.').pop().toLowerCase();
+      const statusEl = document.getElementById('dropzone-status');
+      const titleInput = document.getElementById('conv-title');
+      const textArea = document.getElementById('conv-text');
+
+      uploadedFileName = name;
+      uploadedPdfBase64 = '';
+      uploadedPageImages = [];
+      uploadedImageBase64 = '';
+      if (!titleInput.value.trim()) {
+        titleInput.value = name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ');
+      }
+
+      try {
+        // 1. REAL PDF EXTRACTION + NATIVE PDF BINARY FOR GEMINI VISION
+        if (ext === 'pdf' || file.type === 'application/pdf') {
+          statusEl.innerText = '📕 Preparando PDF para análise visual da IA...';
+
+          // Send native PDF directly to Gemini when <= 1.8MB (base64 stays safely under Vercel 4.5MB limit)
+          if (file.size <= 1.8 * 1024 * 1024) {
+            uploadedPdfBase64 = await new Promise((resolve, reject) => {
+              const r = new FileReader();
+              r.onload = () => resolve(String(r.result || ''));
+              r.onerror = () => reject(new Error('Erro ao ler PDF'));
+              r.readAsDataURL(file);
+            });
+          }
+
+          let numPages = 1;
+          let cleaned = '';
+          if (window.pdfjsLib) {
+            window.pdfjsLib.GlobalWorkerOptions.workerSrc =
+              'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+            const buffer = await file.arrayBuffer();
+            const pdf = await window.pdfjsLib.getDocument({ data: buffer }).promise;
+            numPages = pdf.numPages;
+            const maxPages = Math.min(pdf.numPages, 25);
+            let fullText = '';
+
+            for (let p = 1; p <= maxPages; p++) {
+              statusEl.innerText = `📕 Lendo PDF: página ${p} de ${maxPages}...`;
+              const page = await pdf.getPage(p);
+              const content = await page.getTextContent();
+              fullText += content.items.map((item) => item.str).join(' ') + '\n\n';
+
+              // For PDFs > 1.8MB, render page 1 as a lightweight JPEG so Gemini still sees visual layout safely under 4.5MB
+              if (!uploadedPdfBase64 && p === 1) {
+                const viewport = page.getViewport({ scale: 0.9 });
+                const canvas = document.createElement('canvas');
+                canvas.width = viewport.width;
+                canvas.height = viewport.height;
+                await page.render({ canvasContext: canvas.getContext('2d'), viewport }).promise;
+                uploadedPageImages.push(canvas.toDataURL('image/jpeg', 0.65));
+              }
+            }
+            cleaned = fullText.replace(/\s+/g, ' ').trim();
+          }
+
+          if (cleaned) textArea.value = cleaned.slice(0, 18000);
+          const modeInfo = uploadedPdfBase64
+            ? `${numPages} pág. • Envio visual nativo para IA`
+            : `${numPages} pág. • Texto + páginas renderizadas`;
+          showLoadedFileBar('📕 PDF', name, modeInfo);
+          statusEl.innerText = '✅ PDF pronto para a IA visualizar e gerar sua apostila ilustrada!';
+          showToast(`PDF "${name}" carregado! Clique em Converter.`);
+          return;
+        }
+
+        // 2. REAL WORD (.DOCX) EXTRACTION (mammoth.js)
+        if (ext === 'docx') {
+          if (!window.mammoth) throw new Error('Leitor Word ainda carregando. Tente novamente em 2 segundos.');
+          statusEl.innerText = '📘 Extraindo texto do documento Word (.docx)...';
+          const buffer = await file.arrayBuffer();
+          const result = await window.mammoth.extractRawText({ arrayBuffer: buffer });
+          const cleaned = (result.value || '').trim();
+          if (cleaned.length < 15) throw new Error('Não foi possível extrair texto deste arquivo Word.');
+          textArea.value = cleaned.slice(0, 15000);
+          const wordCount = cleaned.split(/\s+/).length;
+          showLoadedFileBar('📘 WORD', name, `~${wordCount} palavras extraídas`);
+          statusEl.innerText = '✅ Word (.docx) lido com sucesso! Clique em Converter abaixo.';
+          showToast(`Documento Word "${name}" extraído!`);
+          return;
+        }
+
+        // 3. IMAGE / PHOTO OF NOTEBOOK OR BOOK (compressed for Gemini Vision)
+        if (file.type.startsWith('image/') || ['jpg', 'jpeg', 'png', 'webp'].includes(ext)) {
+          statusEl.innerText = '📷 Preparando imagem para leitura óptica (IA)...';
+          const compressed = await compressImageForAi(file);
+          uploadedImageBase64 = compressed;
+          showLoadedFileBar('📷 FOTO', name, 'Pronta para leitura óptica por IA');
+          statusEl.innerText = '✅ Foto carregada! Clique em Converter para ler e adaptar.';
+          showToast('Foto carregada! Clique em Converter para adaptar.');
+          return;
+        }
+
+        // 4. PLAIN TEXT / MARKDOWN / CSV
+        const text = await file.text();
+        textArea.value = text.slice(0, 15000);
+        showLoadedFileBar('📝 TEXTO', name, `${text.length} caracteres`);
+        statusEl.innerText = '✅ Arquivo de texto carregado!';
+        showToast(`Arquivo "${name}" carregado!`);
+      } catch (err) {
+        statusEl.innerText = '⚠️ ' + (err.message || 'Erro ao ler arquivo.');
+        showToast(err.message || 'Não foi possível ler o arquivo.', 'error');
+      }
+    }
+
+    function compressImageForAi(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error('Erro ao ler imagem'));
+        reader.onload = () => {
+          const img = new Image();
+          img.onerror = () => reject(new Error('Imagem inválida'));
+          img.onload = () => {
+            let w = img.width, h = img.height;
+            const max = 1400;
+            if (w > max || h > max) {
+              if (w > h) { h = Math.round((h * max) / w); w = max; }
+              else { w = Math.round((w * max) / h); h = max; }
+            }
+            const canvas = document.createElement('canvas');
+            canvas.width = w; canvas.height = h;
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, w, h);
+            ctx.drawImage(img, 0, 0, w, h);
+            resolve(canvas.toDataURL('image/jpeg', 0.8));
+          };
+          img.src = reader.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    const SAMPLES = {
+      fotossintese: {
+        title: 'Biologia – Fotossíntese nas Plantas',
+        subject: 'Exatas e Natureza',
+        text: 'A fotossíntese é o processo bioquímico realizado pelas plantas, algas e algumas bactérias para produzir seu próprio alimento. Utilizando a energia da luz solar captada pela clorofila presente nos cloroplastos, a planta transforma água absorvida pelas raízes e gás carbônico do ar em glicose (energia) e libera oxigênio na atmosfera, essencial para a respiração dos seres vivos.'
+      },
+      revolucao: {
+        title: 'História – Primeira Revolução Industrial',
+        subject: 'Ciências Humanas',
+        text: 'Iniciada na Inglaterra no século XVIII, a Revolução Industrial substituiu o trabalho artesanal pela produção mecanizada em fábricas com máquinas a vapor. Isso acelerou a urbanização, transformou o transporte com locomotivas e navios a vapor, e deu origem à classe operária e às lutas por melhores jornadas de trabalho.'
+      },
+      fracoes: {
+        title: 'Matemática – Frações no Dia a Dia',
+        subject: 'Exatas e Natureza',
+        text: 'Uma fração representa partes iguais de um todo dividido. O número de cima chama-se numerador e indica quantas partes pegamos. O número de baixo chama-se denominador e indica em quantas partes iguais o inteiro foi dividido. Por exemplo, se uma pizza é cortada em 8 fatias e você come 3, você comeu 3/8 da pizza.'
+      }
+    };
+
+    function loadConverterSample(key) {
+      const s = SAMPLES[key];
+      if (!s) return;
+      clearLoadedFile();
+      document.getElementById('conv-title').value = s.title;
+      document.getElementById('conv-subject').value = s.subject;
+      document.getElementById('conv-text').value = s.text;
+      showToast('Texto de exemplo carregado! Clique em Converter Material.');
+    }
+
+    async function handleAiConvert(e) {
+      e.preventDefault();
+      const title = document.getElementById('conv-title').value.trim();
+      const originalText = document.getElementById('conv-text').value.trim();
+      if (!title || (!originalText && !uploadedPdfBase64 && !uploadedImageBase64 && uploadedPageImages.length === 0)) {
+        showToast('Envie um PDF, Word (.docx), foto ou cole o texto da aula.', 'error');
+        return;
+      }
+
+      const btn = document.getElementById('btn-convert-ai');
+      btn.disabled = true;
+      btn.innerText = '✨ A IA está lendo o material, desenhando gravuras e criando a apostila...';
+
+      const profiles = Array.from(document.querySelectorAll('input[name="conv-profile"]:checked')).map((c) => c.value);
+      try {
+        const res = await fetch(`${API_BASE}/ai/adapt`, {
+          method: 'POST',
+          headers: authHeaders(),
+          body: JSON.stringify({
+            title,
+            subject: document.getElementById('conv-subject').value,
+            turma: currentUser?.turma || '1 A',
+            serie: currentUser?.serie || '1º Ano',
+            originalText,
+            pdfBase64: uploadedPdfBase64,
+            pageImages: uploadedPageImages,
+            imageBase64: uploadedImageBase64,
+            sourceFileName: uploadedFileName,
+            profiles: profiles.length ? profiles : ['TEA', 'TDAH'],
+            generateQuiz: document.getElementById('conv-gen-quiz').checked,
+            saveToLibrary: true,
+            authorName: currentUser?.name || 'Conversor IA'
+          })
+        });
+        const data = await safeParseJsonResponse(res);
+        if (!res.ok) throw new Error(data.error || 'Erro ao adaptar material');
+
+        const modelLabel = String(data.source || '').startsWith('gemini-4')
+          ? ` via ${data.source} ⚡`
+          : String(data.source || '').startsWith('gemini')
+          ? ` via ${data.source} ✨`
+          : ' ✨';
+        showToast(data.quiz ? `Apostila + Quiz prontos${modelLabel}` : `Apostila ilustrada pronta${modelLabel}`);
+        document.getElementById('conv-title').value = '';
+        document.getElementById('conv-text').value = '';
+        clearLoadedFile();
+
+        // Immediately add the generated material to memory & open it without waiting for a second fetch
+        if (data.material) {
+          allMaterials = [data.material, ...allMaterials.filter((m) => m.id !== data.material.id)];
+          renderHomeMaterials(allMaterials);
+          renderLibraryMaterials();
+          renderTeacherMaterials();
+
+          const lastCard = document.getElementById('last-generated-card');
+          const lastTitle = document.getElementById('last-generated-title');
+          const lastBtn = document.getElementById('btn-open-last-generated');
+          if (lastCard && lastTitle && lastBtn) {
+            lastTitle.innerText = data.material.title;
+            lastBtn.onclick = () => openMaterialObject(data.material);
+            lastCard.style.display = 'flex';
+          }
+
+          openMaterialObject(data.material);
+        }
+
+        // Sync stats & quizzes in background
+        refreshAllData().catch(() => {});
+      } catch (err) {
+        showToast(err.message || 'Erro ao converter', 'error');
+      } finally {
+        btn.disabled = false;
+        btn.innerText = '✨ Converter Material para Formato Inclusivo';
+      }
+    }
+
+    // ── Data Loading & Library ───────────────────────────────────────────────
+    async function refreshAllData() {
+      await Promise.all([loadDashboardStats(), loadUserMaterials(), loadQuizzes()]);
+    }
+
+    async function loadDashboardStats() {
+      if (!currentUser?.email) return;
+      try {
+        const res = await fetch(`${API_BASE}/dashboard?userEmail=${encodeURIComponent(currentUser.email)}`, { headers: authHeaders() });
+        if (!res.ok) return;
+        const stats = await res.json();
+        document.getElementById('stat-materials').innerText = stats.materialsCount ?? 0;
+        document.getElementById('stat-quizzes').innerText = stats.quizzesCompleted ?? 0;
+        document.getElementById('stat-accuracy').innerText = stats.quizzesCompleted > 0 ? `${stats.averageAccuracy}%` : '—';
+        if (stats.preferences) updateUserUI(currentUser, stats.preferences);
+      } catch {}
+    }
+
+    async function loadUserMaterials() {
+      try {
+        const res = await fetch(`${API_BASE}/materials`, { cache: 'no-store' });
+        if (!res.ok) return;
+        const fetched = await res.json();
+        if (Array.isArray(fetched)) {
+          allMaterials = fetched;
+          renderHomeMaterials(allMaterials);
+          renderLibraryMaterials();
+          renderTeacherMaterials();
+        }
+      } catch {}
+    }
+
+    function renderHomeMaterials(list) {
+      const container = document.getElementById('home-materials-list');
+      if (!container) return;
+      if (!list.length) {
+        container.innerHTML = `<p style="color:var(--text-muted);font-size:0.9rem;">Nenhum material ainda. Converta um PDF ou Word para começar!</p>`;
+        return;
+      }
+      container.innerHTML = list.slice(0, 6).map((mat) => `
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:1rem;padding:1rem;background:var(--surface-solid);border:1px solid var(--border);border-radius:16px;flex-wrap:wrap;">
+          <div style="min-width:0;flex:1;">
+            <strong style="font-size:0.96rem;">${escapeHtml(mat.title)}</strong>
+            <div style="margin-top:0.35rem;display:flex;gap:0.35rem;flex-wrap:wrap;">
+              <span class="badge">${escapeHtml(mat.subject || 'Geral')}</span>
+              ${(mat.tags || []).slice(0, 3).map((t) => `<span class="badge">${escapeHtml(t)}</span>`).join('')}
+            </div>
+          </div>
+          <button class="btn btn-primary btn-sm" onclick="openMaterialById('${mat.id}')">📖 Estudar</button>
+        </div>
+      `).join('');
+    }
+
+    function handleGlobalSearch(query) {
+      const q = (query || '').trim().toLowerCase();
+      if (!q) {
+        renderHomeMaterials(allMaterials);
+        renderLibraryMaterials();
+        return;
+      }
+      const filtered = allMaterials.filter((m) =>
+        `${m.title} ${m.subject} ${m.adaptedText} ${(m.tags || []).join(' ')}`.toLowerCase().includes(q)
+      );
+      renderHomeMaterials(filtered);
+      renderLibraryMaterials(filtered);
+      switchDashTab('tab-areas', document.querySelector('[data-tab="tab-areas"]'));
+    }
+
+    function filterMaterialsBySubject(subject, btn) {
+      selectedSubjectFilter = subject;
+      document.querySelectorAll('#subject-filter-bar .acc-btn').forEach((b) => b.classList.remove('active'));
+      btn?.classList.add('active');
+      renderLibraryMaterials();
+    }
+
+    function renderLibraryMaterials(customList) {
+      const grid = document.getElementById('library-materials-grid');
+      if (!grid) return;
+      const source = customList || allMaterials;
+      const list = selectedSubjectFilter === 'Todas'
+        ? source
+        : source.filter((m) => (m.subject || '').toLowerCase() === selectedSubjectFilter.toLowerCase());
+
+      if (!list.length) {
+        grid.innerHTML = `<div class="glass-card" style="grid-column:1/-1;text-align:center;color:var(--text-muted);">Nenhum material nesta área. Use <strong>Converter PDF / Word</strong> para adicionar!</div>`;
+        return;
+      }
+      grid.innerHTML = list.map((mat) => `
+        <div class="glass-card interactive" style="display:flex;flex-direction:column;justify-content:space-between;gap:0.75rem;" onclick="openMaterialById('${mat.id}')">
+          <div>
+            <span class="badge">${escapeHtml(mat.subject || 'Geral')}</span>
+            <h4 style="margin-top:0.5rem;font-weight:900;font-size:1rem;">${escapeHtml(mat.title)}</h4>
+            <p style="font-size:0.86rem;color:var(--text-muted);margin-top:0.4rem;">${escapeHtml((mat.adaptedText || '').slice(0, 115))}...</p>
+          </div>
+          <div style="display:flex;justify-content:space-between;align-items:center;padding-top:0.65rem;border-top:1px solid var(--border);font-size:0.78rem;font-weight:800;color:var(--primary);">
+            <span>📖 Blocos • 🧠 Mapa • 🃏 Cards</span>
+            <span>Estudar →</span>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    // ── Inclusive Micro-Block Reader ─────────────────────────────────────────
+    function openMaterialById(id) {
+      const mat = allMaterials.find((m) => m.id === id);
+      if (!mat) {
+        showToast('Material não encontrado na lista. Atualizando biblioteca...', 'error');
+        loadUserMaterials();
+        return;
+      }
+      openMaterialObject(mat);
+    }
+
+    function openMaterialObject(mat) {
+      if (!mat) return;
+      currentReaderMaterial = mat;
+      completedBlocksSet = new Set();
+
+      switchDashTab('tab-areas', document.querySelector('[data-tab="tab-areas"]'));
+      document.getElementById('library-browser').style.display = 'none';
+      document.getElementById('material-reader-view').style.display = 'block';
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+
+      document.getElementById('reader-title').innerText = mat.title;
+      document.getElementById('reader-tags').innerHTML =
+        `<span class="badge">${escapeHtml(mat.subject || 'Geral')}</span>` +
+        (mat.sourceFileName ? `<span class="badge">📎 ${escapeHtml(mat.sourceFileName)}</span>` : '') +
+        (mat.tags || []).slice(0, 4).map((t) => `<span class="badge">${escapeHtml(t)}</span>`).join('');
+
+      renderReaderAdaptedBlocks();
+      // Automatically generate real AI textbook illustrations if this workbook has prompts without images yet
+      setTimeout(() => generateAllMissingIllustrations(false), 180);
+
+      // Mind Map
+      const mm = mat.mindMap || { root: mat.title, branches: [{ label: 'Pontos Principais', children: mat.bulletPoints || ['Revisão guiada'] }] };
+      document.getElementById('sub-mindmap').innerHTML = `
+        <div class="mindmap-wrap">
+          <div class="mindmap-root">🧠 ${escapeHtml(mm.root || mat.title)}</div>
+          <div class="mindmap-branches">
+            ${(mm.branches || []).map((b) => `
+              <div class="mindmap-branch">
+                <h5>📌 ${escapeHtml(b.label)}</h5>
+                <ul>${(b.children || []).map((c) => `<li>${formatReadableText(c)}</li>`).join('')}</ul>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `;
+
+      // Flashcards
+      const cards = mat.flashcards || [{ front: `Resumo de ${mat.title}`, back: mat.adaptedText }];
+      document.getElementById('sub-flashcards').innerHTML = `
+        <p style="font-size:0.86rem;color:var(--text-muted);margin-bottom:0.9rem;">Toque em qualquer cartão para virar e conferir a resposta:</p>
+        <div class="flashcards-grid">
+          ${cards.map((c, idx) => `
+            <div class="flashcard" onclick="this.classList.toggle('flipped')">
+              <div class="flashcard-inner">
+                <div class="flashcard-face flashcard-front">
+                  <span class="badge" style="margin-bottom:0.5rem;">Cartão ${idx + 1}</span>
+                  <strong style="font-size:0.94rem;">${formatReadableText(c.front)}</strong>
+                  <small style="color:var(--text-muted);margin-top:0.65rem;">Toque para virar ↻</small>
+                </div>
+                <div class="flashcard-face flashcard-back">
+                  <span class="badge" style="margin-bottom:0.5rem;">Resposta</span>
+                  <p style="font-size:0.9rem;font-weight:700;">${formatReadableText(c.back)}</p>
+                </div>
+              </div>
+            </div>
+          `).join('')}
+        </div>
+      `;
+
+      // Original Text
+      document.getElementById('sub-original').innerHTML = `
+        <div style="background:var(--surface-solid);border:1px solid var(--border);border-radius:16px;padding:1.25rem;white-space:pre-line;color:var(--text-muted);font-size:0.95rem;">
+          ${escapeHtml(mat.originalText || 'Texto original não informado.')}
+        </div>
+      `;
+
+      switchReaderSubtab('sub-adapted', document.querySelector('.reader-tab-btn'));
+    }
+
+    function getMaterialBlocks(mat) {
+      if (mat.workbook && Array.isArray(mat.workbook.sections) && mat.workbook.sections.length > 0) {
+        return mat.workbook.sections;
+      }
+      if (Array.isArray(mat.microBlocks) && mat.microBlocks.length > 0) {
+        return mat.microBlocks.map((b, i) => ({
+          step: b.step || i + 1,
+          heading: b.title || `Bloco ${i + 1}`,
+          paragraphs: [b.content || ''],
+          realLifeExample: b.tip || '',
+          summaryOneLiner: '',
+          illustrationSvg: ''
+        }));
+      }
+      const bullets = Array.isArray(mat.bulletPoints) && mat.bulletPoints.length > 0
+        ? mat.bulletPoints
+        : [mat.adaptedText || mat.originalText || ''];
+      return bullets.map((b, i) => ({
+        step: i + 1,
+        heading: `Seção ${i + 1}`,
+        paragraphs: [b],
+        realLifeExample: '',
+        summaryOneLiner: '',
+        illustrationSvg: ''
+      }));
+    }
+
+    function speakSectionByIndex(idx) {
+      if (!currentReaderMaterial) return;
+      const sections = getMaterialBlocks(currentReaderMaterial);
+      const sec = sections[idx];
+      if (!sec) return;
+      const heading = sec.heading || sec.title || '';
+      const paragraphs = Array.isArray(sec.paragraphs) ? sec.paragraphs : [sec.content || ''].filter(Boolean);
+      speakText(`${heading}. ${paragraphs.join(' ')} ${sec.realLifeExample || ''}`);
+    }
+
+    function selectWorkbookExercise(exIdx, optIdx) {
+      const ex = currentReaderMaterial?.workbook?.exercises?.[exIdx];
+      if (!ex) return;
+      const correctIdx = typeof ex.correct === 'number' ? ex.correct : 0;
+      const explanation = ex.explanation || '';
+      const group = document.querySelectorAll(`[data-wb-ex="${exIdx}"]`);
+      group.forEach((btn) => { btn.disabled = true; });
+      const fb = document.getElementById(`wb-ex-fb-${exIdx}`);
+      if (!fb) return;
+      fb.style.display = 'block';
+      if (optIdx === correctIdx) {
+        group[optIdx]?.classList.add('selected-correct');
+        fb.style.background = '#dcfce7';
+        fb.style.color = '#14532d';
+        fb.innerHTML = `<strong>✅ Excelente!</strong> ${escapeHtml(explanation)}`;
+      } else {
+        group[optIdx]?.classList.add('selected-wrong');
+        group[correctIdx]?.classList.add('selected-correct');
+        fb.style.background = '#fee2e2';
+        fb.style.color = '#7f1d1d';
+        fb.innerHTML = `<strong>💡 Veja a explicação:</strong> ${escapeHtml(explanation)}`;
+      }
+    }
+
+    // ── 3 Custom Vector SVG Character Guides (Winx, Luma, Téo) ──────────────
+    const GUIDE_AVATARS = {
+      winx: `<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg" aria-label="Winx">
+        <rect x="10" y="14" width="44" height="34" rx="14" fill="#e2f3e8" stroke="#1e6b3a" stroke-width="2.5"/>
+        <line x1="32" y1="14" x2="32" y2="7" stroke="#1e6b3a" stroke-width="2.5" stroke-linecap="round"/>
+        <circle cx="32" cy="6" r="3.5" fill="#22c55e"/>
+        <circle cx="24" cy="29" r="4" fill="#1d2722"/><circle cx="40" cy="29" r="4" fill="#1d2722"/>
+        <circle cx="25" cy="28" r="1.3" fill="#ffffff"/><circle cx="41" cy="28" r="1.3" fill="#ffffff"/>
+        <path d="M25 38 Q32 43 39 38" fill="none" stroke="#1e6b3a" stroke-width="2.5" stroke-linecap="round"/>
+        <rect x="20" y="50" width="24" height="8" rx="4" fill="#1e6b3a"/>
+      </svg>`,
+      luma: `<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg" aria-label="Luma">
+        <circle cx="32" cy="34" r="22" fill="#fef3c7" stroke="#d97706" stroke-width="2.5"/>
+        <polygon points="15,18 23,12 24,22" fill="#d97706"/>
+        <polygon points="49,18 41,12 40,22" fill="#d97706"/>
+        <circle cx="24" cy="31" r="6.5" fill="#ffffff" stroke="#b45309" stroke-width="2"/>
+        <circle cx="40" cy="31" r="6.5" fill="#ffffff" stroke="#b45309" stroke-width="2"/>
+        <circle cx="24" cy="31" r="3" fill="#1d2722"/><circle cx="40" cy="31" r="3" fill="#1d2722"/>
+        <polygon points="29,37 35,37 32,43" fill="#ea580c"/>
+      </svg>`,
+      teo: `<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg" aria-label="Téo">
+        <polygon points="12,14 26,22 16,32" fill="#ea580c"/>
+        <polygon points="52,14 38,22 48,32" fill="#ea580c"/>
+        <circle cx="32" cy="36" r="20" fill="#ffedd5" stroke="#ea580c" stroke-width="2.5"/>
+        <circle cx="25" cy="33" r="3.5" fill="#1d2722"/><circle cx="39" cy="33" r="3.5" fill="#1d2722"/>
+        <circle cx="26" cy="32" r="1.1" fill="#ffffff"/><circle cx="40" cy="32" r="1.1" fill="#ffffff"/>
+        <ellipse cx="32" cy="41" rx="4" ry="2.8" fill="#1d2722"/>
+        <path d="M27 46 Q32 50 37 46" fill="none" stroke="#c2410c" stroke-width="2" stroke-linecap="round"/>
+      </svg>`
+    };
+
+    function renderGuideBubble(character, roleLabel, text) {
+      if (!text) return '';
+      const names = {
+        winx: 'Winx • Guia de Foco & Clareza',
+        luma: 'Luma • Guia Visual & Exemplos',
+        teo: 'Téo • Guia de Equações & Passo a Passo'
+      };
+      return `
+        <div class="wb-guide-bubble ${character}">
+          <div class="wb-guide-avatar">${GUIDE_AVATARS[character] || GUIDE_AVATARS.winx}</div>
+          <div style="min-width:0;flex:1;">
+            <div class="wb-guide-name">${roleLabel || names[character]}</div>
+            <p style="font-size:0.93rem;font-weight:700;margin:0;">${formatReadableText(text)}</p>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderKatexFormula(latexStr, fallbackPlain) {
+      const expr = String(latexStr || '').trim();
+      if (expr && window.katex) {
+        try {
+          return `<div class="wb-katex-display">${window.katex.renderToString(expr, { displayMode: true, throwOnError: false })}</div>`;
+        } catch {
+          // fallback below
+        }
+      }
+      if (fallbackPlain) {
+        return `<div class="wb-katex-display" style="font-family:Georgia,serif;font-weight:800;color:#1e3a8a;">${escapeHtml(fallbackPlain)}</div>`;
+      }
+      return '';
+    }
+
+    function renderAdaptedEquationCard(eq) {
+      if (!eq) return '';
+      const parts = Array.isArray(eq.parts) && eq.parts.length > 0
+        ? eq.parts
+        : [{ symbol: eq.formulaPlain || 'Fórmula', label: eq.title || 'Expressão', color: 'blue' }];
+      const steps = Array.isArray(eq.workedExampleSteps) ? eq.workedExampleSteps : [];
+
+      return `
+        <div class="wb-equation-card">
+          <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0.5rem;">
+            <span class="badge" style="background:#dbeafe;color:#1e40af;border-color:#93c5fd;">🔢 Equação Adaptada por Cores</span>
+            <strong style="font-size:0.94rem;color:#1e3a8a;">${escapeHtml(eq.title || 'Fórmula Explicada')}</strong>
+          </div>
+
+          ${renderKatexFormula(eq.latex, eq.formulaPlain)}
+
+          <div class="wb-eq-blocks">
+            ${parts.map((p) => `
+              <div class="wb-eq-tile ${escapeHtml(p.color || 'blue')}">
+                <span class="wb-eq-symbol">${escapeHtml(p.symbol || '')}</span>
+                ${p.label ? `<span class="wb-eq-label">${escapeHtml(p.label)}</span>` : ''}
+              </div>
+            `).join('')}
+          </div>
+
+          ${eq.spokenReading ? `
+            <div style="background:var(--surface-solid);border:1px solid var(--border);border-radius:12px;padding:0.7rem 0.95rem;font-size:0.9rem;margin-bottom:0.75rem;">
+              <strong>🗣️ Como se lê em português:</strong> ${formatReadableText(eq.spokenReading)}
+            </div>
+          ` : ''}
+
+          ${eq.teoTip ? renderGuideBubble('teo', 'Téo • Dica para não confundir', eq.teoTip) : ''}
+
+          ${steps.length > 0 ? `
+            <div class="wb-eq-steps">
+              <strong style="font-size:0.82rem;color:#1e40af;text-transform:uppercase;letter-spacing:0.04em;">Exemplo resolvido passo a passo:</strong>
+              ${steps.map((st, idx) => `
+                <div class="wb-eq-step-item">
+                  <span style="color:#2563eb;font-weight:900;margin-right:0.35rem;">Passo ${idx + 1}:</span>
+                  ${formatReadableText(st.replace(/^Passo\s*\d+:\s*/i, ''))}
+                </div>
+              `).join('')}
+            </div>
+          ` : ''}
+        </div>
+      `;
+    }
+
+    let isGeneratingIllustrations = false;
+
+    async function generateAiIllustrationForSlot(target, sectionIndex = 0) {
+      const mat = currentReaderMaterial;
+      if (!mat || !mat.workbook) return;
+      const prompt = target === 'cover'
+        ? (mat.workbook.coverImagePrompt || `Modern educational textbook cover illustration about ${mat.title}`)
+        : (mat.workbook.sections?.[sectionIndex]?.illustrationPrompt || `Educational textbook illustration about ${mat.title} - ${mat.workbook.sections?.[sectionIndex]?.heading || ''}`);
+
+      const slotId = target === 'cover' ? 'wb-cover-img-slot' : `wb-sec-img-slot-${sectionIndex}`;
+      const slotEl = document.getElementById(slotId);
+      if (slotEl) {
+        slotEl.innerHTML = `
+          <div class="ai-img-skeleton">
+            <span style="font-size:1.5rem;">🎨</span>
+            <span>Criando ilustração editorial com IA...</span>
+          </div>
+        `;
+      }
+
+      try {
+        const res = await fetch(`${API_BASE}/ai/generate-image`, {
+          method: 'POST',
+          headers: authHeaders(),
+          body: JSON.stringify({
+            prompt,
+            materialId: mat.id,
+            target,
+            sectionIndex
+          })
+        });
+        const data = await safeParseJsonResponse(res);
+        if (!res.ok || !data.imageUrl) {
+          throw new Error(data.error || 'Falha ao gerar imagem.');
+        }
+
+        if (target === 'cover') {
+          mat.workbook.coverImageUrl = data.imageUrl;
+          if (slotEl) {
+            slotEl.innerHTML = `
+              <img src="${data.imageUrl}" alt="Capa ilustrada por IA — ${escapeHtml(mat.title)}">
+              <button type="button" class="acc-btn no-print" style="position:absolute;bottom:10px;right:10px;background:rgba(255,255,255,0.92);" onclick="generateAiIllustrationForSlot('cover', 0)">🔄 Regerar capa IA</button>
+            `;
+          }
+        } else if (mat.workbook.sections?.[sectionIndex]) {
+          mat.workbook.sections[sectionIndex].illustrationImageUrl = data.imageUrl;
+          if (slotEl) {
+            slotEl.innerHTML = `
+              <img class="ai-figure-img" src="${data.imageUrl}" alt="Ilustração editorial — ${escapeHtml(mat.workbook.sections[sectionIndex].heading || '')}">
+              <button type="button" class="acc-btn no-print" style="position:absolute;top:14px;right:14px;background:rgba(255,255,255,0.92);" onclick="generateAiIllustrationForSlot('section', ${sectionIndex})">🔄 Regerar IA</button>
+            `;
+          }
+        }
+      } catch (err) {
+        if (slotEl) {
+          slotEl.innerHTML = `
+            <div style="padding:1rem;border-radius:12px;background:#fef2f2;border:1px solid #fecaca;color:#991b1b;font-size:0.84rem;text-align:center;">
+              <strong>Não foi possível gerar esta imagem IA agora:</strong> ${escapeHtml(err.message || 'Erro de conexão')}
+              <div style="margin-top:0.5rem;">
+                <button type="button" class="acc-btn" onclick="generateAiIllustrationForSlot('${target}', ${sectionIndex})">🔄 Tentar novamente</button>
+              </div>
+            </div>
+          `;
+        }
+      }
+    }
+
+    async function generateAllMissingIllustrations(forceRegenerate = false) {
+      const mat = currentReaderMaterial;
+      if (!mat || !mat.workbook || isGeneratingIllustrations) return;
+      const tasks = [];
+      if ((forceRegenerate || !mat.workbook.coverImageUrl) && mat.workbook.coverImagePrompt) {
+        tasks.push({ target: 'cover', sectionIndex: 0 });
+      }
+      const sections = Array.isArray(mat.workbook.sections) ? mat.workbook.sections : [];
+      sections.forEach((sec, idx) => {
+        if ((forceRegenerate || !sec.illustrationImageUrl) && sec.illustrationPrompt) {
+          tasks.push({ target: 'section', sectionIndex: idx });
+        }
+      });
+      if (!tasks.length) {
+        if (forceRegenerate) showToast('Todas as ilustrações já estão atualizadas!');
+        return;
+      }
+
+      isGeneratingIllustrations = true;
+      const btn = document.getElementById('btn-illustrate-all');
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = `🎨 Ilustrando (${tasks.length})...`;
+      }
+      try {
+        // Process 2 illustrations at a time for speed without overloading Vercel
+        for (let i = 0; i < tasks.length; i += 2) {
+          if (!currentReaderMaterial || currentReaderMaterial.id !== mat.id) break;
+          const batch = tasks.slice(i, i + 2);
+          await Promise.all(batch.map((t) => generateAiIllustrationForSlot(t.target, t.sectionIndex)));
+        }
+        if (forceRegenerate) showToast('✨ Ilustrações editoriais geradas com IA!');
+      } finally {
+        isGeneratingIllustrations = false;
+        if (btn) {
+          btn.disabled = false;
+          btn.textContent = '🎨 Gerar Ilustrações IA';
+        }
+      }
+    }
+
+    async function exportWorkbookToPdf() {
+      const mat = currentReaderMaterial;
+      const el = document.getElementById('sub-adapted');
+      if (!mat || !el) return;
+      if (!window.html2pdf) {
+        window.print();
+        return;
+      }
+      const btn = document.getElementById('btn-download-pdf');
+      const prev = btn ? btn.textContent : '';
+      if (btn) { btn.disabled = true; btn.textContent = '⏳ Montando PDF A4...'; }
+      try {
+        const safeName = (mat.title || 'Apostila_AdaptaWinx')
+          .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+          .replace(/[^a-zA-Z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 48);
+        const opt = {
+          margin: [8, 8, 8, 8],
+          filename: `${safeName}_AdaptaWinx.pdf`,
+          image: { type: 'jpeg', quality: 0.94 },
+          html2canvas: { scale: 2, useCORS: true, logging: false, backgroundColor: '#ffffff' },
+          jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
+          pagebreak: { mode: ['css', 'legacy'] }
+        };
+        await window.html2pdf().set(opt).from(el).save();
+        showToast('📥 PDF A4 ilustrado baixado com sucesso!');
+      } catch (err) {
+        console.warn('html2pdf fallback to print:', err);
+        window.print();
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = prev || '📥 Baixar PDF (A4)'; }
+      }
+    }
+
+    function renderReaderAdaptedBlocks() {
+      const mat = currentReaderMaterial;
+      if (!mat) return;
+      const wb = mat.workbook || null;
+      const sections = getMaterialBlocks(mat);
+      const total = sections.length;
+      const done = completedBlocksSet.size;
+      const pct = total > 0 ? Math.round((done / total) * 100) : 0;
+      const hasGlossaryOrExercises = (wb?.glossary?.length || mat.glossary?.length || 0) > 0 || (wb?.exercises?.length || 0) > 0;
+      const totalPages = 1 + total + (hasGlossaryOrExercises ? 1 : 0);
+
+      document.getElementById('reader-progress-label').innerText = `Progresso da apostila: ${done} de ${total} capítulos concluídos (${pct}%)`;
+      document.getElementById('reader-progress-fill').style.width = `${pct}%`;
+
+      // Transparent AI Diagnostic Banner if Gemini API failed and fell back to local slicer
+      const diag = mat.aiDiagnostics;
+      const fallbackAlertHtml = (diag?.usedFallback || mat.aiModelUsed === 'pedagogical-engine') ? `
+        <div class="a4-fallback-alert no-print">
+          <strong>⚠️ Atenção — Modo Local (sem IA Gemini ativa nesta geração):</strong>
+          Esta apostila foi montada pelo fallback local porque a chamada ao Gemini falhou.<br>
+          ${diag?.errors?.length ? `<small style="display:block;margin-top:0.35rem;font-family:monospace;">Detalhe técnico: ${escapeHtml(diag.errors.join(' | '))}</small>` : '<small style="display:block;margin-top:0.35rem;">Verifique se a variável <code>GEMINI_API_KEY</code> está válida nas configurações da Vercel e gere novamente.</small>'}
+        </div>
+      ` : '';
+
+      // Editorial Review Seal (proves Gemini analyzed the subject & fixed grammar)
+      const rev = wb?.editorialReview;
+      const editorialReviewHtml = rev ? `
+        <div class="a4-editorial-review">
+          <strong style="color:#166534;display:block;margin-bottom:0.35rem;">✅ Revisão Editorial & Gramatical Concluída (${escapeHtml(mat.aiModelUsed || 'Gemini IA')})</strong>
+          ${rev.subjectAnalysis ? `<p style="margin:0 0 0.45rem;color:#1d2722;"><strong>Análise do conteúdo:</strong> ${escapeHtml(rev.subjectAnalysis)}</p>` : ''}
+          ${Array.isArray(rev.grammarFixes) && rev.grammarFixes.length > 0 ? `
+            <div style="font-size:0.82rem;color:#166534;">
+              <strong>Correções de português & clareza:</strong> ${rev.grammarFixes.map((f) => escapeHtml(f)).join(' • ')}
+            </div>
+          ` : ''}
+        </div>
+      ` : '';
+
+      // 1. Page 1 — Real A4 Textbook Cover Sheet with AI Illustration
+      const coverImgInner = wb?.coverImageUrl
+        ? `<img src="${wb.coverImageUrl}" alt="Capa ilustrada por IA — ${escapeHtml(mat.title)}">
+           <button type="button" class="acc-btn no-print" style="position:absolute;bottom:10px;right:10px;background:rgba(255,255,255,0.92);" onclick="generateAiIllustrationForSlot('cover', 0)">🔄 Regerar capa IA</button>`
+        : (wb?.coverImagePrompt
+            ? `<div class="ai-img-skeleton"><span style="font-size:1.5rem;">🎨</span><span>Preparando capa ilustrada por IA...</span></div>`
+            : '');
+
+      const coverSheetHtml = `
+        <section class="a4-sheet">
+          <div class="a4-running-header">
+            <span>📘 AdaptaWinx • Edição Editorial Inclusiva</span>
+            <span>${escapeHtml(mat.subject || 'Material Didático')} • ${escapeHtml(mat.serie || '')}</span>
+          </div>
+
+          ${fallbackAlertHtml}
+
+          <div class="workbook-cover">
+            <div class="wb-cover-meta">
+              <span class="wb-cover-pill">✨ Apostila Revisada & Ilustrada</span>
+              <span class="wb-cover-pill">⏱ ~${wb?.readingTimeMinutes || Math.max(5, total * 2)} min • ${escapeHtml(mat.aiModelUsed || 'IA')}</span>
+            </div>
+            <h2 style="font-size:1.85rem;font-weight:900;line-height:1.18;margin-bottom:0.45rem;color:#ffffff;">${escapeHtml(mat.title)}</h2>
+            <p style="font-size:1rem;color:rgba(255,255,255,0.92);font-weight:600;margin:0;">
+              ${escapeHtml(wb?.subtitle || 'Edição inclusiva ilustrada, revisada e adaptada para leitura calma e compreensão visual.')}
+            </p>
+          </div>
+
+          ${coverImgInner ? `<div id="wb-cover-img-slot" class="a4-cover-hero">${coverImgInner}</div>` : ''}
+
+          ${Array.isArray(wb?.learningGoals) && wb.learningGoals.length > 0 ? `
+            <div style="background:#f3f9f5;border:1.5px solid #b7dfc4;border-radius:14px;padding:1rem 1.2rem;margin-bottom:1rem;">
+              <strong style="font-size:0.86rem;display:block;margin-bottom:0.45rem;color:#1e6b3a;">🎯 Mapa de Aprendizagem (o que você vai dominar):</strong>
+              <ul style="padding-left:1.25rem;font-size:0.92rem;display:flex;flex-direction:column;gap:0.3rem;margin:0;">
+                ${wb.learningGoals.map((g) => `<li>${escapeHtml(g)}</li>`).join('')}
+              </ul>
+            </div>
+          ` : ''}
+
+          ${renderGuideBubble('winx', 'Winx • Boas-vindas', wb?.winxWelcome || 'Oi! Eu, a Luma e o Téo vamos guiar você passo a passo por esta apostila revisada e ilustrada. Leia no seu ritmo!')}
+
+          ${editorialReviewHtml}
+
+          <div class="wb-chapter-map no-print" style="margin-top:1.15rem;margin-bottom:0;">
+            <strong style="font-size:0.78rem;color:var(--text-muted);align-self:center;margin-right:0.35rem;">SUMÁRIO:</strong>
+            ${sections.map((s, i) => `
+              <a class="wb-map-chip" href="#wb-sec-${i}">Cap. 0${i + 1} • ${escapeHtml((s.heading || s.title || '').replace(/^\d+\.\s*/, '').slice(0, 26))}</a>
+            `).join('')}
+            ${(wb?.exercises || []).length > 0 ? `<a class="wb-map-chip" href="#wb-exercises-anchor">✏️ Atividades (${wb.exercises.length})</a>` : ''}
+          </div>
+
+          <div class="a4-running-footer">
+            <span>AdaptaWinx • Material Inclusivo (TEA / TDAH / Dislexia / Discalculia)</span>
+            <span>Página 1 de ${totalPages}</span>
+          </div>
+        </section>
+      `;
+
+      // 2. Pages 2..N — One Editorial A4 Sheet per Chapter
+      const sectionsHtml = sections.map((sec, idx) => {
+        const isDone = completedBlocksSet.has(idx);
+        const heading = sec.heading || sec.title || `Capítulo ${idx + 1}`;
+        const paragraphs = Array.isArray(sec.paragraphs) ? sec.paragraphs : [sec.content || ''].filter(Boolean);
+        const equations = Array.isArray(sec.adaptedEquations) ? sec.adaptedEquations : [];
+
+        let figureVisualHtml = '';
+        if (sec.illustrationImageUrl) {
+          figureVisualHtml = `
+            <img class="ai-figure-img" src="${sec.illustrationImageUrl}" alt="Ilustração editorial — ${escapeHtml(heading)}">
+            <button type="button" class="acc-btn no-print" style="position:absolute;top:14px;right:14px;background:rgba(255,255,255,0.92);" onclick="generateAiIllustrationForSlot('section', ${idx})">🔄 Regerar IA</button>
+          `;
+        } else if (sec.illustrationPrompt) {
+          figureVisualHtml = `
+            <div class="ai-img-skeleton">
+              <span style="font-size:1.45rem;">🎨</span>
+              <span>Gerando ilustração editorial do capítulo ${idx + 1}...</span>
+            </div>
+          `;
+        } else if (sec.illustrationSvg) {
+          figureVisualHtml = sec.illustrationSvg;
+        }
+
+        return `
+          <article id="wb-sec-${idx}" class="a4-sheet ${isDone ? 'completed' : ''}">
+            <div class="a4-running-header">
+              <span>${escapeHtml(mat.title.slice(0, 48))}</span>
+              <span>Capítulo 0${idx + 1}</span>
+            </div>
+
+            <div class="micro-block-header" style="margin-bottom:0.85rem;">
+              <div style="display:flex;align-items:center;gap:0.75rem;">
+                <span class="wb-chapter-num">0${idx + 1}</span>
+                <h3 style="color:var(--primary);font-size:1.3rem;font-weight:900;margin:0;line-height:1.25;">${escapeHtml(heading.replace(/^\d+\.\s*/, ''))}</h3>
+              </div>
+              <div class="no-print" style="display:flex;gap:0.4rem;">
+                <button class="acc-btn" onclick="speakSectionByIndex(${idx})">🔊 Ouvir</button>
+                <button class="acc-btn ${isDone ? 'active' : ''}" onclick="toggleBlockDone(${idx})">${isDone ? '✓ Concluído' : 'Marcar lido'}</button>
+              </div>
+            </div>
+
+            ${sec.winxIntro ? renderGuideBubble('winx', 'Winx • Foco do Capítulo', sec.winxIntro) : ''}
+
+            ${figureVisualHtml ? `
+              <figure class="workbook-figure">
+                <div id="wb-sec-img-slot-${idx}" style="position:relative;">
+                  ${figureVisualHtml}
+                </div>
+                ${sec.illustrationCaption ? `<figcaption class="workbook-caption">🦉 <strong>Luma explica a figura:</strong> ${escapeHtml(sec.illustrationCaption)}</figcaption>` : ''}
+              </figure>
+            ` : ''}
+
+            <div style="display:flex;flex-direction:column;gap:0.9rem;margin-top:0.85rem;">
+              ${paragraphs.map((p) => `<p style="font-size:1.03rem;line-height:1.82;margin:0;">${formatReadableText(p)}</p>`).join('')}
+            </div>
+
+            ${equations.map((eq) => renderAdaptedEquationCard(eq)).join('')}
+
+            ${sec.realLifeExample ? renderGuideBubble('luma', 'Luma • Exemplo na Vida Real', sec.realLifeExample) : ''}
+
+            ${sec.summaryOneLiner ? `<div class="workbook-anchor">⭐ Para nunca esquecer: ${formatReadableText(sec.summaryOneLiner)}</div>` : ''}
+
+            <div class="a4-running-footer">
+              <span>${escapeHtml(mat.subject || 'AdaptaWinx')} • Capítulo 0${idx + 1}</span>
+              <span>Página ${idx + 2} de ${totalPages}</span>
+            </div>
+          </article>
+        `;
+      }).join('');
+
+      // 3. Final A4 Sheet — Luma's Visual Glossary + Téo's Adapted Exercises & Commented Answer Key
+      const glossaryItems = wb?.glossary || mat.glossary || [];
+      const exercises = wb?.exercises || [];
+      const finalSheetHtml = hasGlossaryOrExercises ? `
+        <section id="wb-exercises-anchor" class="a4-sheet">
+          <div class="a4-running-header">
+            <span>${escapeHtml(mat.title.slice(0, 48))}</span>
+            <span>Glossário & Atividades</span>
+          </div>
+
+          ${Array.isArray(glossaryItems) && glossaryItems.length > 0 ? `
+            <div style="margin-bottom:1.6rem;">
+              <h3 style="color:var(--primary);font-weight:900;margin-bottom:0.45rem;">📖 Glossário Visual da Luma</h3>
+              ${renderGuideBubble('luma', 'Luma • Traduzindo palavras difíceis', 'Encontrou alguma palavra técnica? Aqui está o significado direto e literal:')}
+              <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:0.7rem;margin-top:0.85rem;">
+                ${glossaryItems.map((g) => `
+                  <div style="background:var(--surface-soft);border:1.5px solid var(--border);border-radius:14px;padding:0.85rem 1rem;font-size:0.92rem;">
+                    <strong style="color:var(--primary);font-size:0.96rem;">${escapeHtml(g.icon || '📌')} ${escapeHtml(g.term)}</strong>
+                    <p style="margin:0.3rem 0 0;color:var(--text-main);">${formatReadableText(g.meaning)}</p>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+          ` : ''}
+
+          ${Array.isArray(exercises) && exercises.length > 0 ? `
+            <div>
+              <h3 style="color:var(--primary);font-weight:900;margin-bottom:0.45rem;">✏️ Caderno de Atividades Adaptadas</h3>
+              ${renderGuideBubble('teo', 'Téo • Hora de praticar sem pressão!', 'Responda no seu ritmo. Se ficar em dúvida, clique em "🦊 Dica do Téo" antes de escolher!')}
+              ${exercises.map((ex, eIdx) => `
+                <div class="workbook-exercise">
+                  <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:0.6rem;margin-bottom:0.85rem;">
+                    <strong style="font-size:1rem;">${ex.number || eIdx + 1}. ${formatReadableText(ex.question)}</strong>
+                    ${ex.hint ? `<button class="acc-btn no-print" onclick="const h=document.getElementById('wb-hint-${eIdx}'); h.style.display=h.style.display==='none'?'block':'none';">🦊 Dica do Téo</button>` : ''}
+                  </div>
+                  ${ex.hint ? `<div id="wb-hint-${eIdx}" style="display:none;margin-bottom:0.85rem;padding:0.7rem 0.95rem;border-radius:12px;background:#eff6ff;border:1.5px solid #93c5fd;color:#1e3a8a;font-size:0.88rem;font-weight:700;">🦊 <strong>Téo diz:</strong> ${escapeHtml(ex.hint)}</div>` : ''}
+                  <div>
+                    ${(ex.options || []).map((opt, oIdx) => `
+                      <button
+                        type="button"
+                        data-wb-ex="${eIdx}"
+                        class="quiz-option-btn"
+                        onclick="selectWorkbookExercise(${eIdx}, ${oIdx})"
+                      >
+                        <strong>${String.fromCharCode(65 + oIdx)})</strong> ${escapeHtml(opt)}
+                      </button>
+                    `).join('')}
+                  </div>
+                  <div id="wb-ex-fb-${eIdx}" style="display:none;margin-top:0.7rem;padding:0.8rem 1rem;border-radius:12px;font-size:0.9rem;"></div>
+                </div>
+              `).join('')}
+              <div class="print-only" style="margin-top:1.25rem;padding:1rem;border:1.5px dashed #94a3b8;border-radius:12px;font-size:0.85rem;">
+                <strong>Gabarito Comentado (Professor / Revisão):</strong><br>
+                ${exercises.map((ex, i) => `<strong>Q${ex.number || i + 1}: ${String.fromCharCode(65 + (ex.correct || 0))}</strong> — ${escapeHtml(ex.explanation || '')}`).join('<br>')}
+              </div>
+            </div>
+          ` : ''}
+
+          <div class="a4-running-footer">
+            <span>AdaptaWinx • Glossário & Atividades</span>
+            <span>Página ${totalPages} de ${totalPages}</span>
+          </div>
+        </section>
+      ` : '';
+
+      document.getElementById('sub-adapted').innerHTML = `<div class="a4-desk">${coverSheetHtml}${sectionsHtml}${finalSheetHtml}</div>`;
+    }
+
+    function toggleBlockDone(idx) {
+      if (completedBlocksSet.has(idx)) completedBlocksSet.delete(idx);
+      else completedBlocksSet.add(idx);
+      renderReaderAdaptedBlocks();
+      // Automatically generate real AI textbook illustrations if this workbook has prompts without images yet
+      setTimeout(() => generateAllMissingIllustrations(false), 180);
+      const total = getMaterialBlocks(currentReaderMaterial).length;
+      if (completedBlocksSet.size === total) {
+        showToast('🎉 Parabéns! Você concluiu todos os blocos deste material!');
+      }
+    }
+
+    function closeMaterialReader() {
+      stopSpeech();
+      currentReaderMaterial = null;
+      document.getElementById('material-reader-view').style.display = 'none';
+      document.getElementById('library-browser').style.display = 'block';
+    }
+
+    function switchReaderSubtab(id, btn) {
+      document.querySelectorAll('.reader-subtab').forEach((s) => (s.style.display = 'none'));
+      document.querySelectorAll('.reader-tab-btn').forEach((b) => b.classList.remove('active'));
+      document.getElementById(id).style.display = 'block';
+      btn?.classList.add('active');
+    }
+
+    // ── Chat, Quizzes, Teacher & Profile ─────────────────────────────────────
+    function quickChat(text) {
+      document.getElementById('chat-input').value = text;
+      sendChatMessage();
+    }
+
+    async function sendChatMessage() {
+      const input = document.getElementById('chat-input');
+      const box = document.getElementById('chat-messages');
+      const text = input.value.trim();
+      if (!text) return;
+
+      const userDiv = document.createElement('div');
+      userDiv.className = 'message-bubble msg-user';
+      userDiv.textContent = text;
+      box.appendChild(userDiv);
+      input.value = '';
+      box.scrollTop = box.scrollHeight;
+
+      const botDiv = document.createElement('div');
+      botDiv.className = 'message-bubble msg-bot';
+      botDiv.textContent = 'Winx está preparando uma explicação clara...';
+      box.appendChild(botDiv);
+      box.scrollTop = box.scrollHeight;
+
+      try {
+        const res = await fetch(`${API_BASE}/ai/chat`, {
+          method: 'POST',
+          headers: authHeaders(),
+          body: JSON.stringify({ message: text, userEmail: currentUser?.email })
+        });
+        const data = await res.json();
+        const reply = data.reply || 'Não consegui responder agora.';
+        botDiv.innerHTML = `
+          <div class="bot-reply-text">${escapeHtml(reply).replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')}</div>
+          <div style="margin-top:0.55rem;display:flex;gap:0.4rem;flex-wrap:wrap;">
+            <button class="acc-btn" onclick="speakText(this.closest('.msg-bot').querySelector('.bot-reply-text').innerText)">🔊 Ouvir</button>
+            ${data.materialId ? `<button class="acc-btn" onclick="openMaterialById('${data.materialId}')">📖 Abrir Material</button>` : ''}
+          </div>
+        `;
+      } catch {
+        botDiv.textContent = 'Erro de conexão. Tente novamente em instantes.';
+      }
+      box.scrollTop = box.scrollHeight;
+    }
+
+    async function loadQuizzes() {
+      try {
+        const res = await fetch(`${API_BASE}/quizzes`);
+        if (!res.ok) return;
+        allQuizzes = await res.json();
+        const grid = document.getElementById('quizzes-grid');
+        if (!grid) return;
+        grid.innerHTML = allQuizzes.map((q) => `
+          <div class="glass-card interactive" onclick="startQuiz('${q.key}')">
+            <span class="badge">${(q.questions || []).length} Perguntas</span>
+            <h4 style="margin-top:0.55rem;font-weight:900;">${escapeHtml(q.topic)}</h4>
+            <p style="font-size:0.84rem;color:var(--text-muted);margin-top:0.35rem;">Sem pressão de tempo • Progresso salvo no banco.</p>
+          </div>
+        `).join('');
+      } catch {}
+    }
+
+    function startQuiz(quizKey) {
+      activeQuiz = allQuizzes.find((q) => q.key === quizKey);
+      if (!activeQuiz) return;
+      currentQuestionIdx = 0;
+      quizScore = 0;
+      document.getElementById('quiz-selection-screen').style.display = 'none';
+      document.getElementById('quiz-runner-screen').style.display = 'block';
+      document.getElementById('quiz-topic-title').innerText = activeQuiz.topic;
+      renderQuizQuestion();
+    }
+
+    function renderQuizQuestion() {
+      const qData = activeQuiz.questions[currentQuestionIdx];
+      const total = activeQuiz.questions.length;
+      document.getElementById('quiz-counter').innerText = `Pergunta ${currentQuestionIdx + 1} de ${total}`;
+      document.getElementById('quiz-progress-fill').style.width = `${(currentQuestionIdx / total) * 100}%`;
+      document.getElementById('quiz-question-text').innerText = qData.question;
+
+      const container = document.getElementById('quiz-options-container');
+      container.innerHTML = '';
+      document.getElementById('quiz-feedback-box').style.display = 'none';
+      const nextBtn = document.getElementById('btn-next-question');
+      nextBtn.style.display = 'none';
+      nextBtn.innerText = currentQuestionIdx + 1 < total ? 'Próxima Pergunta →' : 'Finalizar Quiz ✓';
+      nextBtn.onclick = nextQuizQuestion;
+
+      qData.options.forEach((opt, idx) => {
+        const btn = document.createElement('button');
+        btn.className = 'quiz-option-btn';
+        btn.textContent = opt;
+        btn.onclick = () => selectQuizAnswer(idx, qData.correct, qData.explanation);
+        container.appendChild(btn);
+      });
+    }
+
+    function selectQuizAnswer(selectedIdx, correctIdx, explanation) {
+      const buttons = document.querySelectorAll('#quiz-options-container .quiz-option-btn');
+      buttons.forEach((b) => (b.disabled = true));
+      const feedback = document.getElementById('quiz-feedback-box');
+      feedback.style.display = 'block';
+
+      if (selectedIdx === correctIdx) {
+        buttons[selectedIdx].classList.add('selected-correct');
+        feedback.style.background = '#dcfce7';
+        feedback.style.color = '#14532d';
+        feedback.innerHTML = `<strong>✅ Muito bem!</strong><br>${escapeHtml(explanation)}`;
+        quizScore++;
+      } else {
+        buttons[selectedIdx].classList.add('selected-wrong');
+        buttons[correctIdx]?.classList.add('selected-correct');
+        feedback.style.background = '#fee2e2';
+        feedback.style.color = '#7f1d1d';
+        feedback.innerHTML = `<strong>💡 Veja a explicação:</strong><br>${escapeHtml(explanation)}`;
+      }
+      document.getElementById('btn-next-question').style.display = 'inline-flex';
+    }
+
+    async function nextQuizQuestion() {
+      currentQuestionIdx++;
+      if (currentQuestionIdx < activeQuiz.questions.length) {
+        renderQuizQuestion();
+        return;
+      }
+      const total = activeQuiz.questions.length;
+      document.getElementById('quiz-progress-fill').style.width = '100%';
+      document.getElementById('quiz-options-container').innerHTML = '';
+      document.getElementById('quiz-question-text').innerText = '🎉 Quiz Concluído!';
+      const feedback = document.getElementById('quiz-feedback-box');
+      feedback.style.display = 'block';
+      feedback.style.background = 'var(--primary-soft)';
+      feedback.style.color = 'var(--primary)';
+      feedback.innerHTML = `<strong>Você acertou ${quizScore} de ${total} (${Math.round((quizScore / total) * 100)}%)!</strong><br>Seu resultado foi salvo.`;
+
+      if (currentUser?.email) {
+        try {
+          await fetch(`${API_BASE}/quizzes/results`, {
+            method: 'POST',
+            headers: authHeaders(),
+            body: JSON.stringify({
+              userEmail: currentUser.email,
+              quizKey: activeQuiz.key,
+              quizTopic: activeQuiz.topic,
+              score: quizScore,
+              totalQuestions: total
+            })
+          });
+          await loadDashboardStats();
+        } catch {}
+      }
+
+      const btn = document.getElementById('btn-next-question');
+      btn.innerText = 'Voltar aos Quizzes';
+      btn.onclick = () => {
+        document.getElementById('quiz-runner-screen').style.display = 'none';
+        document.getElementById('quiz-selection-screen').style.display = 'block';
+      };
+    }
+
+    function renderTeacherMaterials() {
+      const box = document.getElementById('teacher-materials-manage');
+      if (!box) return;
+      box.innerHTML = allMaterials.map((m) => `
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:0.75rem;padding:0.85rem 1rem;background:var(--surface-solid);border:1px solid var(--border);border-radius:14px;flex-wrap:wrap;">
+          <div>
+            <strong style="font-size:0.92rem;">${escapeHtml(m.title)}</strong>
+            <div style="font-size:0.8rem;color:var(--text-muted);">${escapeHtml(m.subject || 'Geral')} • Turma ${escapeHtml(m.turma || '1 A')}</div>
+          </div>
+          <div style="display:flex;gap:0.4rem;">
+            <button class="btn btn-secondary btn-sm" onclick="openMaterialById('${m.id}')">Abrir</button>
+            <button class="btn btn-danger btn-sm" onclick="deleteMaterialById('${m.id}')">Excluir</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    async function deleteMaterialById(id) {
+      if (!confirm('Deseja excluir este material?')) return;
+      try {
+        const res = await fetch(`${API_BASE}/materials/${encodeURIComponent(id)}`, { method: 'DELETE', headers: authHeaders() });
+        if (!res.ok) throw new Error('Falha ao excluir');
+        showToast('Material removido.');
+        await refreshAllData();
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    }
+
+    async function handleSaveProfileObs() {
+      if (!currentUser?.email) return;
+      try {
+        const res = await fetch(`${API_BASE}/profile`, {
+          method: 'PATCH',
+          headers: authHeaders(),
+          body: JSON.stringify({ userEmail: currentUser.email, observations: document.getElementById('prof-obs').value })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error);
+        currentPrefs = data.preferences;
+        showToast('Preferências salvas com sucesso! 💾');
+      } catch (err) {
+        showToast(err.message || 'Erro ao salvar', 'error');
+      }
+    }
+
+    function speakText(text) {
+      if (!('speechSynthesis' in window)) return showToast('Voz não suportada neste navegador.', 'error');
+      window.speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = 'pt-BR';
+      const rateEl = document.getElementById('speech-rate');
+      u.rate = rateEl ? parseFloat(rateEl.value) : 0.94;
+      window.speechSynthesis.speak(u);
+    }
+
+    function playCurrentMaterialAudio() {
+      if (!currentReaderMaterial) return;
+      speakText(currentReaderMaterial.audioSpeech || currentReaderMaterial.adaptedText || currentReaderMaterial.title);
+    }
+
+    function stopSpeech() {
+      if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+    }
+  </script>
+</body>
+</html>
